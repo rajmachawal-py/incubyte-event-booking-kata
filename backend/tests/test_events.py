@@ -240,3 +240,220 @@ class TestEventCreateAndListEndpoints:
     def test_list_events_requires_authentication(self, client):
         response = client.get("/api/events")
         assert response.status_code == 401
+
+
+class TestEventSearchUpdateDeleteEndpoints:
+    @pytest.fixture()
+    def seeded_events(self, client):
+        admin_headers = _auth_headers(client, email="admin_c2@events.com", role="admin")
+        user_headers = _auth_headers(client, email="user_c2@events.com", role="user")
+
+        events_payloads = [
+            {
+                "event_code": "JAZZ-01",
+                "name": "Blue Note Jazz Night",
+                "venue": "Downtown Jazz Club",
+                "category": "concert",
+                "date_time": _future_iso(days=3),
+                "ticket_price": 45.00,
+                "seats_available": 100,
+            },
+            {
+                "event_code": "TECH-02",
+                "name": "AI Engineering Summit",
+                "venue": "Metro Convention Center",
+                "category": "conference",
+                "date_time": _future_iso(days=10),
+                "ticket_price": 199.00,
+                "seats_available": 300,
+            },
+            {
+                "event_code": "FIN-03",
+                "name": "Championship Finals",
+                "venue": "City National Stadium",
+                "category": "sports",
+                "date_time": _future_iso(days=20),
+                "ticket_price": 120.00,
+                "seats_available": 500,
+            },
+        ]
+
+        created = []
+        for payload in events_payloads:
+            resp = client.post("/api/events", json=payload, headers=admin_headers)
+            assert resp.status_code == 201
+            created.append(resp.json())
+
+        return {
+            "admin_headers": admin_headers,
+            "user_headers": user_headers,
+            "events": created,
+        }
+
+    def test_search_events_by_name_venue_and_category(self, client, seeded_events):
+        headers = seeded_events["user_headers"]
+
+        by_name = client.get("/api/events/search?name=jazz", headers=headers)
+        assert by_name.status_code == 200
+        assert [e["event_code"] for e in by_name.json()] == ["JAZZ-01"]
+
+        by_venue = client.get("/api/events/search?venue=convention", headers=headers)
+        assert by_venue.status_code == 200
+        assert [e["event_code"] for e in by_venue.json()] == ["TECH-02"]
+
+        by_category = client.get("/api/events/search?category=SPORTS", headers=headers)
+        assert by_category.status_code == 200
+        assert [e["event_code"] for e in by_category.json()] == ["FIN-03"]
+
+    def test_search_events_by_price_and_date_range(self, client, seeded_events):
+        headers = seeded_events["user_headers"]
+
+        by_price = client.get(
+            "/api/events/search",
+            params={"min_price": 50, "max_price": 150},
+            headers=headers,
+        )
+        assert by_price.status_code == 200
+        assert [e["event_code"] for e in by_price.json()] == ["FIN-03"]
+
+        start_dt = (datetime.now(timezone.utc) + timedelta(days=5)).isoformat()
+        end_dt = (datetime.now(timezone.utc) + timedelta(days=15)).isoformat()
+        by_date = client.get(
+            "/api/events/search",
+            params={"start_date": start_dt, "end_date": end_dt},
+            headers=headers,
+        )
+        assert by_date.status_code == 200
+        assert [e["event_code"] for e in by_date.json()] == ["TECH-02"]
+
+    def test_search_events_multi_parameter_and_empty_results(self, client, seeded_events):
+        headers = seeded_events["user_headers"]
+
+        combined = client.get(
+            "/api/events/search",
+            params={
+                "name": "Summit",
+                "category": "conference",
+                "min_price": 100,
+                "max_price": 250,
+            },
+            headers=headers,
+        )
+        assert combined.status_code == 200
+        assert [e["event_code"] for e in combined.json()] == ["TECH-02"]
+
+        no_match = client.get(
+            "/api/events/search",
+            params={"category": "theatre"},
+            headers=headers,
+        )
+        assert no_match.status_code == 200
+        assert no_match.json() == []
+
+    def test_search_events_requires_authentication(self, client):
+        response = client.get("/api/events/search?name=jazz")
+        assert response.status_code == 401
+
+    def test_update_event_as_admin_succeeds_including_same_event_code(self, client, seeded_events):
+        admin_headers = seeded_events["admin_headers"]
+        target = seeded_events["events"][0]
+
+        response = client.put(
+            f"/api/events/{target['id']}",
+            json={
+                "event_code": "jazz-01",
+                "name": "Updated Jazz Night",
+                "venue": "Grand Jazz Hall",
+                "ticket_price": 55.00,
+                "seats_available": 150,
+            },
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        updated = response.json()
+        assert updated["id"] == target["id"]
+        assert updated["event_code"] == "jazz-01"
+        assert updated["name"] == "Updated Jazz Night"
+        assert updated["venue"] == "Grand Jazz Hall"
+        assert float(updated["ticket_price"]) == pytest.approx(55.00)
+        assert updated["seats_available"] == 150
+
+    def test_update_event_rejects_colliding_event_code_with_409(self, client, seeded_events):
+        admin_headers = seeded_events["admin_headers"]
+        target = seeded_events["events"][0]
+
+        response = client.put(
+            f"/api/events/{target['id']}",
+            json={"event_code": "TECH-02"},
+            headers=admin_headers,
+        )
+        assert response.status_code == 409
+        assert "detail" in response.json()
+
+    def test_update_event_not_found_returns_404(self, client, seeded_events):
+        admin_headers = seeded_events["admin_headers"]
+        response = client.put(
+            "/api/events/99999",
+            json={"name": "Missing"},
+            headers=admin_headers,
+        )
+        assert response.status_code == 404
+
+    def test_update_event_rbac_and_validation(self, client, seeded_events):
+        target = seeded_events["events"][0]
+        user_headers = seeded_events["user_headers"]
+        admin_headers = seeded_events["admin_headers"]
+
+        assert (
+            client.put(
+                f"/api/events/{target['id']}",
+                json={"name": "Nope"},
+                headers=user_headers,
+            ).status_code
+            == 403
+        )
+        assert (
+            client.put(
+                f"/api/events/{target['id']}",
+                json={"name": "Anon"},
+            ).status_code
+            == 401
+        )
+        assert (
+            client.put(
+                f"/api/events/{target['id']}",
+                json={"ticket_price": -5},
+                headers=admin_headers,
+            ).status_code
+            == 422
+        )
+
+    def test_delete_event_as_admin_succeeds_and_removes_from_listing(self, client, seeded_events):
+        admin_headers = seeded_events["admin_headers"]
+        user_headers = seeded_events["user_headers"]
+        target = seeded_events["events"][1]
+
+        delete_resp = client.delete(
+            f"/api/events/{target['id']}",
+            headers=admin_headers,
+        )
+        assert delete_resp.status_code == 204
+
+        list_resp = client.get("/api/events", headers=user_headers)
+        assert list_resp.status_code == 200
+        remaining_ids = [e["id"] for e in list_resp.json()]
+        assert target["id"] not in remaining_ids
+
+    def test_delete_event_not_found_and_rbac(self, client, seeded_events):
+        admin_headers = seeded_events["admin_headers"]
+        user_headers = seeded_events["user_headers"]
+        target = seeded_events["events"][0]
+
+        assert (
+            client.delete("/api/events/99999", headers=admin_headers).status_code == 404
+        )
+        assert (
+            client.delete(f"/api/events/{target['id']}", headers=user_headers).status_code
+            == 403
+        )
+        assert client.delete(f"/api/events/{target['id']}").status_code == 401
