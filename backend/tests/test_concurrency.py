@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import threading
@@ -57,16 +58,9 @@ def _setup_concurrent_scenario(
         db.close()
 
 
-def _run_parallel_http_bookings(
-    db_engine,
-    SessionFactory,
-    monkeypatch,
-    *,
-    event_id: int,
-    tokens: list[str],
-    tickets_per_request: int,
-) -> list[int]:
-    """Fire simultaneous HTTP booking requests synchronized on a threading.Barrier."""
+@contextmanager
+def _isolated_app_db(db_engine, SessionFactory, monkeypatch):
+    """Temporarily bind FastAPI's get_db and init_db to the isolated test SQLite file."""
     import app.main as main_module
 
     monkeypatch.setattr(main_module, "init_db", lambda target_engine=db_engine: init_db(db_engine))
@@ -79,6 +73,52 @@ def _run_parallel_http_bookings(
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
+    try:
+        yield
+    finally:
+        app.dependency_overrides.clear()
+
+
+def _assert_seat_invariant(
+    SessionFactory,
+    *,
+    event_id: int,
+    initial_seats: int,
+    expected_seats_remaining: int | None = None,
+    expected_confirmed_count: int | None = None,
+) -> None:
+    """Assert confirmed ticket totals and remaining seats equal initial capacity."""
+    verify_db = SessionFactory()
+    try:
+        event = verify_db.query(Event).filter(Event.id == event_id).one()
+        confirmed = (
+            verify_db.query(Booking)
+            .filter(
+                Booking.event_id == event_id,
+                Booking.status == BookingStatus.CONFIRMED,
+            )
+            .all()
+        )
+        assert event.seats_available >= 0
+        if expected_seats_remaining is not None:
+            assert event.seats_available == expected_seats_remaining
+        if expected_confirmed_count is not None:
+            assert len(confirmed) == expected_confirmed_count
+        assert sum(b.tickets for b in confirmed) + event.seats_available == initial_seats
+    finally:
+        verify_db.close()
+
+
+def _run_parallel_http_bookings(
+    db_engine,
+    SessionFactory,
+    monkeypatch,
+    *,
+    event_id: int,
+    tokens: list[str],
+    tickets_per_request: int,
+) -> list[int]:
+    """Fire simultaneous HTTP booking requests synchronized on a threading.Barrier."""
     barrier = threading.Barrier(len(tokens))
 
     def attempt_booking(token: str) -> int:
@@ -91,11 +131,9 @@ def _run_parallel_http_bookings(
             )
             return response.status_code
 
-    try:
+    with _isolated_app_db(db_engine, SessionFactory, monkeypatch):
         with ThreadPoolExecutor(max_workers=len(tokens)) as pool:
             return list(pool.map(attempt_booking, tokens))
-    finally:
-        app.dependency_overrides.clear()
 
 
 class TestBookingConcurrency:
@@ -117,23 +155,13 @@ class TestBookingConcurrency:
 
         assert statuses.count(201) == 3
         assert statuses.count(400) == 7
-
-        verify_db = SessionFactory()
-        try:
-            event = verify_db.query(Event).filter(Event.id == event_id).one()
-            confirmed = (
-                verify_db.query(Booking)
-                .filter(
-                    Booking.event_id == event_id,
-                    Booking.status == BookingStatus.CONFIRMED,
-                )
-                .all()
-            )
-            assert event.seats_available == 0
-            assert len(confirmed) == 3
-            assert sum(b.tickets for b in confirmed) == 3
-        finally:
-            verify_db.close()
+        _assert_seat_invariant(
+            SessionFactory,
+            event_id=event_id,
+            initial_seats=3,
+            expected_seats_remaining=0,
+            expected_confirmed_count=3,
+        )
 
     def test_concurrent_multi_ticket_bookings_preserve_seat_invariant(
         self, db_engine, monkeypatch
@@ -155,24 +183,13 @@ class TestBookingConcurrency:
 
         assert statuses.count(201) == 2
         assert statuses.count(400) == 4
-
-        verify_db = SessionFactory()
-        try:
-            event = verify_db.query(Event).filter(Event.id == event_id).one()
-            confirmed = (
-                verify_db.query(Booking)
-                .filter(
-                    Booking.event_id == event_id,
-                    Booking.status == BookingStatus.CONFIRMED,
-                )
-                .all()
-            )
-            total_booked = sum(b.tickets for b in confirmed)
-            assert total_booked == 4
-            assert event.seats_available == 1
-            assert total_booked + event.seats_available == 5
-        finally:
-            verify_db.close()
+        _assert_seat_invariant(
+            SessionFactory,
+            event_id=event_id,
+            initial_seats=5,
+            expected_seats_remaining=1,
+            expected_confirmed_count=2,
+        )
 
     def test_concurrent_booking_and_cancellation_keep_total_seats_consistent(
         self, db_engine, monkeypatch
@@ -182,20 +199,8 @@ class TestBookingConcurrency:
             num_users=5,
             initial_seats=3,
         )
-        # First user books 2 seats before concurrent wave; 1 seat remains
-        import app.main as main_module
 
-        monkeypatch.setattr(main_module, "init_db", lambda target_engine=db_engine: init_db(db_engine))
-
-        def override_get_db():
-            db = SessionFactory()
-            try:
-                yield db
-            finally:
-                db.close()
-
-        app.dependency_overrides[get_db] = override_get_db
-        try:
+        with _isolated_app_db(db_engine, SessionFactory, monkeypatch):
             with TestClient(app) as setup_client:
                 pre_book = setup_client.post(
                     f"/api/events/{event_id}/book",
@@ -232,21 +237,9 @@ class TestBookingConcurrency:
 
             assert cancel_status == 200
             assert all(code in (201, 400) for code in book_statuses)
-        finally:
-            app.dependency_overrides.clear()
 
-        verify_db = SessionFactory()
-        try:
-            event = verify_db.query(Event).filter(Event.id == event_id).one()
-            confirmed = (
-                verify_db.query(Booking)
-                .filter(
-                    Booking.event_id == event_id,
-                    Booking.status == BookingStatus.CONFIRMED,
-                )
-                .all()
-            )
-            assert event.seats_available >= 0
-            assert sum(b.tickets for b in confirmed) + event.seats_available == 3
-        finally:
-            verify_db.close()
+        _assert_seat_invariant(
+            SessionFactory,
+            event_id=event_id,
+            initial_seats=3,
+        )
