@@ -1,11 +1,13 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.auth import router as auth_router
 from app.api.bookings import router as bookings_router
 from app.api.events import router as events_router
+from app.config import settings
 from app.database import init_db
 from app.exceptions import DomainError
 
@@ -21,6 +23,14 @@ app = FastAPI(
     title="Event Ticket Booking System API",
     version="1.0.0",
     lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
