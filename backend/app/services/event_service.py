@@ -84,20 +84,19 @@ class EventService:
         event = self._get_existing_event(event_id)
         updates = payload.model_dump(exclude_unset=True)
 
-        if "event_code" in updates and updates["event_code"] is not None:
+        if (raw_code := updates.get("event_code")) is not None:
             event.event_code = self._ensure_unique_event_code(
-                updates["event_code"],
+                raw_code,
                 exclude_event_id=event_id,
             )
         for text_field in ("name", "venue", "category"):
-            if text_field in updates and updates[text_field] is not None:
-                setattr(event, text_field, updates[text_field].strip())
-        if "date_time" in updates and updates["date_time"] is not None:
-            event.date_time = ensure_utc(updates["date_time"])
-        if "ticket_price" in updates and updates["ticket_price"] is not None:
-            event.ticket_price = updates["ticket_price"]
-        if "seats_available" in updates and updates["seats_available"] is not None:
-            event.seats_available = updates["seats_available"]
+            if (value := updates.get(text_field)) is not None:
+                setattr(event, text_field, value.strip())
+        if (dt := updates.get("date_time")) is not None:
+            event.date_time = ensure_utc(dt)
+        for direct_field in ("ticket_price", "seats_available"):
+            if (value := updates.get(direct_field)) is not None:
+                setattr(event, direct_field, value)
 
         return self.event_repo.save(event)
 

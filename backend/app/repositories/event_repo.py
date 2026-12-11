@@ -88,21 +88,25 @@ class EventRepository:
         max_price: Decimal | None = None,
     ) -> list[Event]:
         """Search events matching all supplied optional filter criteria."""
-        query = self.db.query(Event)
-
+        predicates = []
         if name:
-            query = query.filter(Event.name.ilike(f"%{name.strip()}%"))
+            predicates.append(Event.name.ilike(f"%{name.strip()}%"))
         if venue:
-            query = query.filter(Event.venue.ilike(f"%{venue.strip()}%"))
+            predicates.append(Event.venue.ilike(f"%{venue.strip()}%"))
         if category:
-            query = query.filter(func.lower(Event.category) == category.strip().lower())
+            predicates.append(func.lower(Event.category) == category.strip().lower())
         if start_date is not None:
-            query = query.filter(Event.date_time >= start_date)
+            predicates.append(Event.date_time >= start_date)
         if end_date is not None:
-            query = query.filter(Event.date_time <= end_date)
+            predicates.append(Event.date_time <= end_date)
         if min_price is not None:
-            query = query.filter(Event.ticket_price >= min_price)
+            predicates.append(Event.ticket_price >= min_price)
         if max_price is not None:
-            query = query.filter(Event.ticket_price <= max_price)
+            predicates.append(Event.ticket_price <= max_price)
 
-        return query.order_by(Event.date_time.asc()).all()
+        return (
+            self.db.query(Event)
+            .filter(*predicates)
+            .order_by(Event.date_time.asc())
+            .all()
+        )
