@@ -1,9 +1,18 @@
+from datetime import datetime, timedelta, timezone
+
 import jwt
 import pytest
+from fastapi import Depends, FastAPI
+from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import sessionmaker
 
+from app.api.auth import router as auth_router
+from app.api.deps import get_current_user, require_admin
 from app.config import Settings, settings
 from app.database import Base, create_db_engine, get_db
+from app.exceptions import DomainError
+from app.main import domain_error_handler
 from app.models.user import User, UserRole
 
 
@@ -223,4 +232,173 @@ class TestAuthEndpoints:
                 "password": "SomePassword123!",
             },
         )
+        assert response.status_code == 401
+
+
+class TestAuthDependencies:
+    @pytest.fixture()
+    def protected_client(self, db_engine):
+        test_app = FastAPI()
+        test_app.add_exception_handler(DomainError, domain_error_handler)
+        test_app.include_router(auth_router)
+
+        @test_app.get("/probe/me")
+        def probe_me(current_user: User = Depends(get_current_user)):
+            return {
+                "id": current_user.id,
+                "email": current_user.email,
+                "role": current_user.role.value,
+            }
+
+        @test_app.get("/probe/admin")
+        def probe_admin(admin_user: User = Depends(require_admin)):
+            return {
+                "id": admin_user.id,
+                "email": admin_user.email,
+                "role": admin_user.role.value,
+            }
+
+        TestingSessionLocal = sessionmaker(
+            autocommit=False,
+            autoflush=False,
+            bind=db_engine,
+        )
+
+        def override_get_db():
+            db = TestingSessionLocal()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        test_app.dependency_overrides[get_db] = override_get_db
+        with TestClient(test_app) as test_client:
+            yield test_client
+
+    def _register_and_login(
+        self,
+        protected_client: TestClient,
+        *,
+        email: str,
+        role: str = "user",
+    ) -> tuple[str, dict]:
+        protected_client.post(
+            "/api/auth/register",
+            json={
+                "name": "Test User",
+                "email": email,
+                "password": "Password123!",
+                "role": role,
+            },
+        )
+        login_resp = protected_client.post(
+            "/api/auth/login",
+            json={"email": email, "password": "Password123!"},
+        )
+        body = login_resp.json()
+        return body["access_token"], body["user"]
+
+    def test_get_current_user_returns_authenticated_user(self, protected_client):
+        token, user = self._register_and_login(
+            protected_client,
+            email="valid@example.com",
+        )
+        response = protected_client.get(
+            "/probe/me",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 200
+        assert response.json() == {
+            "id": user["id"],
+            "email": "valid@example.com",
+            "role": "user",
+        }
+
+    def test_get_current_user_rejects_missing_token(self, protected_client):
+        response = protected_client.get("/probe/me")
+        assert response.status_code == 401
+
+    def test_get_current_user_rejects_malformed_token(self, protected_client):
+        response = protected_client.get(
+            "/probe/me",
+            headers={"Authorization": "Bearer not-a-valid-jwt"},
+        )
+        assert response.status_code == 401
+
+    def test_get_current_user_rejects_expired_token(self, protected_client):
+        expired_token = jwt.encode(
+            {
+                "sub": "1",
+                "role": "user",
+                "exp": datetime.now(timezone.utc) - timedelta(minutes=5),
+            },
+            settings.SECRET_KEY,
+            algorithm=settings.ALGORITHM,
+        )
+        response = protected_client.get(
+            "/probe/me",
+            headers={"Authorization": f"Bearer {expired_token}"},
+        )
+        assert response.status_code == 401
+
+    def test_get_current_user_rejects_token_for_nonexistent_user(self, protected_client):
+        ghost_token = jwt.encode(
+            {
+                "sub": "99999",
+                "role": "user",
+                "exp": datetime.now(timezone.utc) + timedelta(minutes=15),
+            },
+            settings.SECRET_KEY,
+            algorithm=settings.ALGORITHM,
+        )
+        response = protected_client.get(
+            "/probe/me",
+            headers={"Authorization": f"Bearer {ghost_token}"},
+        )
+        assert response.status_code == 401
+
+    def test_get_current_user_rejects_token_with_non_numeric_sub(self, protected_client):
+        bad_sub_token = jwt.encode(
+            {
+                "sub": "not-an-int",
+                "role": "user",
+                "exp": datetime.now(timezone.utc) + timedelta(minutes=15),
+            },
+            settings.SECRET_KEY,
+            algorithm=settings.ALGORITHM,
+        )
+        response = protected_client.get(
+            "/probe/me",
+            headers={"Authorization": f"Bearer {bad_sub_token}"},
+        )
+        assert response.status_code == 401
+
+    def test_require_admin_allows_admin_user(self, protected_client):
+        token, admin = self._register_and_login(
+            protected_client,
+            email="admin_dep@example.com",
+            role="admin",
+        )
+        response = protected_client.get(
+            "/probe/admin",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 200
+        assert response.json()["id"] == admin["id"]
+        assert response.json()["role"] == "admin"
+
+    def test_require_admin_rejects_standard_user_with_403(self, protected_client):
+        token, _ = self._register_and_login(
+            protected_client,
+            email="regular_dep@example.com",
+            role="user",
+        )
+        response = protected_client.get(
+            "/probe/admin",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 403
+
+    def test_require_admin_rejects_unauthenticated_request_with_401(self, protected_client):
+        response = protected_client.get("/probe/admin")
         assert response.status_code == 401
