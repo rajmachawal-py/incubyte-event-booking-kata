@@ -5,7 +5,6 @@ import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import sessionmaker
 
 from app.api.auth import router as auth_router
 from app.api.deps import get_current_user, require_admin
@@ -237,7 +236,7 @@ class TestAuthEndpoints:
 
 class TestAuthDependencies:
     @pytest.fixture()
-    def protected_client(self, db_engine):
+    def protected_client(self, override_db_dependency):
         test_app = FastAPI()
         test_app.add_exception_handler(DomainError, domain_error_handler)
         test_app.include_router(auth_router)
@@ -258,20 +257,7 @@ class TestAuthDependencies:
                 "role": admin_user.role.value,
             }
 
-        TestingSessionLocal = sessionmaker(
-            autocommit=False,
-            autoflush=False,
-            bind=db_engine,
-        )
-
-        def override_get_db():
-            db = TestingSessionLocal()
-            try:
-                yield db
-            finally:
-                db.close()
-
-        test_app.dependency_overrides[get_db] = override_get_db
+        test_app.dependency_overrides[get_db] = override_db_dependency
         with TestClient(test_app) as test_client:
             yield test_client
 

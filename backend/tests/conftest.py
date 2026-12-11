@@ -33,14 +33,19 @@ def db_engine(test_db_url: str):
 
 
 @pytest.fixture()
-def db_session(db_engine):
-    """Provide a transactional SQLAlchemy session bound to the isolated test DB file."""
-    TestingSessionLocal = sessionmaker(
+def db_session_factory(db_engine):
+    """Return a sessionmaker bound to the isolated file-based test SQLite engine."""
+    return sessionmaker(
         autocommit=False,
         autoflush=False,
         bind=db_engine,
     )
-    session = TestingSessionLocal()
+
+
+@pytest.fixture()
+def db_session(db_session_factory):
+    """Provide a transactional SQLAlchemy session bound to the isolated test DB file."""
+    session = db_session_factory()
     try:
         yield session
     finally:
@@ -48,26 +53,26 @@ def db_session(db_engine):
 
 
 @pytest.fixture()
-def client(db_engine, monkeypatch):
-    """Provide a FastAPI TestClient wired to the isolated test database file."""
-    import app.main as main_module
-
-    monkeypatch.setattr(main_module, "init_db", lambda target_engine=db_engine: init_db(db_engine))
-
-    TestingSessionLocal = sessionmaker(
-        autocommit=False,
-        autoflush=False,
-        bind=db_engine,
-    )
-
-    def override_get_db():
-        db = TestingSessionLocal()
+def override_db_dependency(db_session_factory):
+    """Build a FastAPI get_db dependency override backed by the isolated test DB."""
+    def _override_get_db():
+        db = db_session_factory()
         try:
             yield db
         finally:
             db.close()
 
-    main_module.app.dependency_overrides[get_db] = override_get_db
+    return _override_get_db
+
+
+@pytest.fixture()
+def client(db_engine, override_db_dependency, monkeypatch):
+    """Provide a FastAPI TestClient wired to the isolated test database file."""
+    import app.main as main_module
+
+    monkeypatch.setattr(main_module, "init_db", lambda target_engine=db_engine: init_db(db_engine))
+
+    main_module.app.dependency_overrides[get_db] = override_db_dependency
     try:
         with TestClient(main_module.app) as test_client:
             yield test_client

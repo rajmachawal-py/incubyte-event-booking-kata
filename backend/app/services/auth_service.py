@@ -57,6 +57,16 @@ def decode_access_token(token: str) -> dict[str, Any]:
         raise AuthenticationError("Invalid or expired authentication token.") from exc
 
 
+def extract_user_id_from_token(token: str) -> int:
+    """Decode a JWT access token and return the authenticated user's integer ID."""
+    payload = decode_access_token(token)
+    raw_sub = payload.get("sub")
+    try:
+        return int(raw_sub)
+    except (TypeError, ValueError) as exc:
+        raise AuthenticationError("Invalid token subject.") from exc
+
+
 class AuthService:
     """Business logic for user registration and authentication."""
 

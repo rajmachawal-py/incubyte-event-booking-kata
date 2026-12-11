@@ -1,7 +1,6 @@
 from fastapi import APIRouter, Depends, status
-from sqlalchemy.orm import Session
 
-from app.database import get_db
+from app.api.deps import get_user_repository
 from app.repositories.user_repo import UserRepository
 from app.schemas.auth import (
     TokenResponse,
@@ -14,9 +13,11 @@ from app.services.auth_service import AuthService
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-def get_auth_service(db: Session = Depends(get_db)) -> AuthService:
+def get_auth_service(
+    user_repo: UserRepository = Depends(get_user_repository),
+) -> AuthService:
     """Build an AuthService wired with a request-scoped UserRepository."""
-    return AuthService(UserRepository(db))
+    return AuthService(user_repo)
 
 
 @router.post(

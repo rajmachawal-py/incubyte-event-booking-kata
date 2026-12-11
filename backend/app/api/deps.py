@@ -6,27 +6,26 @@ from app.database import get_db
 from app.exceptions import AuthenticationError, AuthorizationError
 from app.models.user import User, UserRole
 from app.repositories.user_repo import UserRepository
-from app.services.auth_service import decode_access_token
+from app.services.auth_service import extract_user_id_from_token
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
+def get_user_repository(db: Session = Depends(get_db)) -> UserRepository:
+    """Provide a UserRepository bound to the current request's database session."""
+    return UserRepository(db)
+
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    db: Session = Depends(get_db),
+    user_repo: UserRepository = Depends(get_user_repository),
 ) -> User:
     """Resolve and validate the currently authenticated user from a Bearer JWT."""
     if credentials is None or not credentials.credentials:
         raise AuthenticationError("Authentication credentials were not provided.")
 
-    payload = decode_access_token(credentials.credentials)
-    raw_sub = payload.get("sub")
-    try:
-        user_id = int(raw_sub)
-    except (TypeError, ValueError) as exc:
-        raise AuthenticationError("Invalid token subject.") from exc
-
-    user = UserRepository(db).get_by_id(user_id)
+    user_id = extract_user_id_from_token(credentials.credentials)
+    user = user_repo.get_by_id(user_id)
     if user is None:
         raise AuthenticationError("Authenticated user no longer exists.")
     return user
