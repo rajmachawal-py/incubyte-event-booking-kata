@@ -27,18 +27,23 @@ export function EventsDashboard({ onSelectEvent }) {
   const [error, setError] = useState("");
   const [selectedEvent, setSelectedEvent] = useState(null);
 
-  const loadUpcomingEvents = useCallback(async () => {
+  const fetchEvents = useCallback(async (endpoint, fallbackError) => {
     setLoading(true);
     setError("");
     try {
-      const data = await apiRequest("/api/events");
+      const data = await apiRequest(endpoint);
       setEvents(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError(err.message || "Could not load upcoming events.");
+      setError(err.message || fallbackError);
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const loadUpcomingEvents = useCallback(
+    () => fetchEvents("/api/events", "Could not load upcoming events."),
+    [fetchEvents]
+  );
 
   useEffect(() => {
     loadUpcomingEvents();
@@ -50,17 +55,10 @@ export function EventsDashboard({ onSelectEvent }) {
       await loadUpcomingEvents();
       return;
     }
-
-    setLoading(true);
-    setError("");
-    try {
-      const data = await apiRequest(`/api/events/search?${params.toString()}`);
-      setEvents(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setError(err.message || "Search failed. Please refine your filters.");
-    } finally {
-      setLoading(false);
-    }
+    await fetchEvents(
+      `/api/events/search?${params.toString()}`,
+      "Search failed. Please refine your filters."
+    );
   };
 
   const handleBookClick = (event) => {
