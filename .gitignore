@@ -1,0 +1,64 @@
+# === Python / FastAPI / Testing ===
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# === Environment & Secrets ===
+.env
+.env.*
+!.env.example
+!backend/.env.example
+
+# === Local Persistent Databases (SQLite) ===
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+
+# === Frontend (Node / Vite / React / Vitest) ===
+node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/coverage/
+.vitest/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# === Logs & Temporary Files ===
+*.log
+tmp/
+temp/
+
+# === IDE & OS Files ===
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# === Local Workspace & Assessment Helpers (Do Not Push) ===
+*.local.md
+*.bundle
+create_project_structure.py
+Event Ticket Booking System Incubyte Assessment.pdf
