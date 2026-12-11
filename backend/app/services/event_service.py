@@ -6,6 +6,13 @@ from app.repositories.event_repo import EventRepository
 from app.schemas.event import EventCreateRequest
 
 
+def ensure_utc(dt: datetime) -> datetime:
+    """Normalize a naive or timezone-aware datetime to UTC."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
 class EventService:
     """Business logic for managing and querying events."""
 
@@ -18,18 +25,12 @@ class EventService:
         if self.event_repo.get_by_event_code(event_code) is not None:
             raise DuplicateEventCodeError(event_code)
 
-        event_dt = payload.date_time
-        if event_dt.tzinfo is None:
-            event_dt = event_dt.replace(tzinfo=timezone.utc)
-        else:
-            event_dt = event_dt.astimezone(timezone.utc)
-
         return self.event_repo.create(
             event_code=event_code,
             name=payload.name.strip(),
             venue=payload.venue.strip(),
             category=payload.category.strip(),
-            date_time=event_dt,
+            date_time=ensure_utc(payload.date_time),
             ticket_price=payload.ticket_price,
             seats_available=payload.seats_available,
         )

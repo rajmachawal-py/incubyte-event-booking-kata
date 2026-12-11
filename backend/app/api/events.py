@@ -1,8 +1,6 @@
 from fastapi import APIRouter, Depends, status
-from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_admin
-from app.database import get_db
+from app.api.deps import get_current_user, get_event_repository, require_admin
 from app.models.user import User
 from app.repositories.event_repo import EventRepository
 from app.schemas.event import EventCreateRequest, EventResponse
@@ -11,9 +9,11 @@ from app.services.event_service import EventService
 router = APIRouter(prefix="/api/events", tags=["events"])
 
 
-def get_event_service(db: Session = Depends(get_db)) -> EventService:
+def get_event_service(
+    event_repo: EventRepository = Depends(get_event_repository),
+) -> EventService:
     """Build an EventService wired with a request-scoped EventRepository."""
-    return EventService(EventRepository(db))
+    return EventService(event_repo)
 
 
 @router.post(

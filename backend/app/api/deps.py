@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.exceptions import AuthenticationError, AuthorizationError
 from app.models.user import User, UserRole
+from app.repositories.event_repo import EventRepository
 from app.repositories.user_repo import UserRepository
 from app.services.auth_service import extract_user_id_from_token
 
@@ -14,6 +15,11 @@ bearer_scheme = HTTPBearer(auto_error=False)
 def get_user_repository(db: Session = Depends(get_db)) -> UserRepository:
     """Provide a UserRepository bound to the current request's database session."""
     return UserRepository(db)
+
+
+def get_event_repository(db: Session = Depends(get_db)) -> EventRepository:
+    """Provide an EventRepository bound to the current request's database session."""
+    return EventRepository(db)
 
 
 def get_current_user(
