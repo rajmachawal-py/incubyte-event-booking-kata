@@ -1,9 +1,7 @@
-import os
 import sys
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 # Ensure backend/ is on sys.path whether pytest is invoked from repo root or backend/
@@ -11,7 +9,7 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.database import Base  # noqa: E402
+from app.database import Base, create_db_engine, init_db  # noqa: E402
 
 
 @pytest.fixture()
@@ -24,11 +22,8 @@ def test_db_url(tmp_path: Path) -> str:
 @pytest.fixture()
 def db_engine(test_db_url: str):
     """Create a SQLAlchemy engine backed by an isolated SQLite file."""
-    engine = create_engine(
-        test_db_url,
-        connect_args={"check_same_thread": False},
-    )
-    Base.metadata.create_all(bind=engine)
+    engine = create_db_engine(test_db_url)
+    init_db(engine)
     try:
         yield engine
     finally:

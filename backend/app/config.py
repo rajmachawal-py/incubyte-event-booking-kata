@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +17,14 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def reject_in_memory_database(cls, value: str) -> str:
+        """Enforce persistent database storage rather than in-memory SQLite."""
+        if ":memory:" in value or "mode=memory" in value:
+            raise ValueError("In-memory databases are forbidden; configure a persistent DATABASE_URL.")
+        return value
 
 
 @lru_cache
