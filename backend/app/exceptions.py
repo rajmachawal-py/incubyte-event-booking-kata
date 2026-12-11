@@ -33,3 +33,23 @@ class AuthorizationError(DomainError):
 
     def __init__(self, message: str = "Admin privileges required.") -> None:
         super().__init__(message=message, status_code=403)
+
+
+class DuplicateEventCodeError(DomainError):
+    """Raised when creating or updating an event with an existing event_code."""
+
+    def __init__(self, event_code: str) -> None:
+        super().__init__(
+            message=f"Event with code '{event_code}' already exists.",
+            status_code=409,
+        )
+
+
+class EventNotFoundError(DomainError):
+    """Raised when a requested event does not exist."""
+
+    def __init__(self, event_id: int) -> None:
+        super().__init__(
+            message=f"Event with id {event_id} was not found.",
+            status_code=404,
+        )
