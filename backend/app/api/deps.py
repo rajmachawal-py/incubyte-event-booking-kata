@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.exceptions import AuthenticationError, AuthorizationError
 from app.models.user import User, UserRole
+from app.repositories.booking_repo import BookingRepository
 from app.repositories.event_repo import EventRepository
 from app.repositories.user_repo import UserRepository
 from app.services.auth_service import extract_user_id_from_token
@@ -20,6 +21,11 @@ def get_user_repository(db: Session = Depends(get_db)) -> UserRepository:
 def get_event_repository(db: Session = Depends(get_db)) -> EventRepository:
     """Provide an EventRepository bound to the current request's database session."""
     return EventRepository(db)
+
+
+def get_booking_repository(db: Session = Depends(get_db)) -> BookingRepository:
+    """Provide a BookingRepository bound to the current request's database session."""
+    return BookingRepository(db)
 
 
 def get_current_user(

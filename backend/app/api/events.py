@@ -3,10 +3,13 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
+from app.api.bookings import get_booking_service
 from app.api.deps import get_current_user, get_event_repository, require_admin
 from app.models.user import User
 from app.repositories.event_repo import EventRepository
+from app.schemas.booking import AddSeatsRequest
 from app.schemas.event import EventCreateRequest, EventResponse, EventUpdateRequest
+from app.services.booking_service import BookingService
 from app.services.event_service import EventService
 
 router = APIRouter(prefix="/api/events", tags=["events"])
@@ -90,3 +93,15 @@ def delete_event(
     """Delete an existing event (Admin only)."""
     event_service.delete_event(event_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{event_id}/add-seats", response_model=EventResponse)
+def add_event_seats(
+    event_id: int,
+    payload: AddSeatsRequest,
+    _admin: User = Depends(require_admin),
+    booking_service: BookingService = Depends(get_booking_service),
+) -> EventResponse:
+    """Add seats to an existing event (Admin only)."""
+    event = booking_service.add_seats(event_id=event_id, seats=payload.seats)
+    return EventResponse.model_validate(event)

@@ -53,3 +53,70 @@ class EventNotFoundError(DomainError):
             message=f"Event with id {event_id} was not found.",
             status_code=404,
         )
+
+
+class InvalidTicketCountError(DomainError):
+    """Raised when requested tickets or seats count is not a positive whole number."""
+
+    def __init__(self, message: str = "Ticket count must be a whole number >= 1.") -> None:
+        super().__init__(message=message, status_code=400)
+
+
+class InsufficientSeatsError(DomainError):
+    """Raised when requested tickets exceed available seats."""
+
+    def __init__(self, available: int) -> None:
+        super().__init__(
+            message=f"Insufficient seats available. Only {available} seat(s) remaining.",
+            status_code=400,
+        )
+
+
+class PastEventBookingError(DomainError):
+    """Raised when attempting to book an event that has already started or passed."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            message="Cannot book tickets for an event that has already started.",
+            status_code=400,
+        )
+
+
+class BookingNotFoundError(DomainError):
+    """Raised when a requested booking does not exist."""
+
+    def __init__(self, booking_id: int) -> None:
+        super().__init__(
+            message=f"Booking with id {booking_id} was not found.",
+            status_code=404,
+        )
+
+
+class UnauthorizedBookingActionError(DomainError):
+    """Raised when a user tries to modify another user's booking."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            message="You are not authorized to modify this booking.",
+            status_code=403,
+        )
+
+
+class BookingAlreadyCancelledError(DomainError):
+    """Raised when attempting to cancel an already cancelled booking."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            message="Booking is already cancelled.",
+            status_code=400,
+        )
+
+
+class CancellationWindowClosedError(DomainError):
+    """Raised when attempting to cancel a booking after the event has started."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            message="Cannot cancel a booking after the event has started.",
+            status_code=400,
+        )

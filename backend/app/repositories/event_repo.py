@@ -19,6 +19,15 @@ class EventRepository:
         """Fetch an event by primary key ID."""
         return self.db.query(Event).filter(Event.id == event_id).first()
 
+    def get_by_id_for_update(self, event_id: int) -> Event | None:
+        """Fetch an event by ID with row-level locking."""
+        return (
+            self.db.query(Event)
+            .filter(Event.id == event_id)
+            .with_for_update()
+            .first()
+        )
+
     def get_by_event_code(self, event_code: str) -> Event | None:
         """Fetch an event matching event_code case-insensitively."""
         normalized = event_code.strip().lower()
