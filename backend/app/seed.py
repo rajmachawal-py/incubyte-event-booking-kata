@@ -9,26 +9,24 @@ from app.repositories.event_repo import EventRepository
 from app.repositories.user_repo import UserRepository
 from app.services.auth_service import hash_password
 
-
-def _build_demo_users() -> list[dict]:
-    return [
-        {
-            "name": "Demo Admin",
-            "email": "admin@incubyte.co",
-            "password": "Admin@123",
-            "role": UserRole.ADMIN,
-        },
-        {
-            "name": "Demo User",
-            "email": "user@incubyte.co",
-            "password": "User@123",
-            "role": UserRole.USER,
-        },
-    ]
+DEMO_USERS: tuple[dict, ...] = (
+    {
+        "name": "Demo Admin",
+        "email": "admin@incubyte.co",
+        "password": "Admin@123",
+        "role": UserRole.ADMIN,
+    },
+    {
+        "name": "Demo User",
+        "email": "user@incubyte.co",
+        "password": "User@123",
+        "role": UserRole.USER,
+    },
+)
 
 
-def _build_demo_events(now: datetime) -> list[dict]:
-    return [
+def _build_demo_events(now: datetime) -> tuple[dict, ...]:
+    return (
         {
             "event_code": "CONC-2026-01",
             "name": "Indie Synthwave Night",
@@ -83,13 +81,11 @@ def _build_demo_events(now: datetime) -> list[dict]:
             "ticket_price": Decimal("55.00"),
             "seats_available": 40,
         },
-    ]
+    )
 
 
-def seed_demo_data(db: Session) -> None:
-    """Idempotently populate demo users and realistic sample events."""
-    user_repo = UserRepository(db)
-    for spec in _build_demo_users():
+def _seed_users(user_repo: UserRepository) -> None:
+    for spec in DEMO_USERS:
         if user_repo.get_by_email(spec["email"]) is None:
             user_repo.create(
                 name=spec["name"],
@@ -98,11 +94,17 @@ def seed_demo_data(db: Session) -> None:
                 role=spec["role"],
             )
 
-    event_repo = EventRepository(db)
-    now = datetime.now(timezone.utc)
+
+def _seed_events(event_repo: EventRepository, now: datetime) -> None:
     for spec in _build_demo_events(now):
         if event_repo.get_by_event_code(spec["event_code"]) is None:
             event_repo.create(**spec)
+
+
+def seed_demo_data(db: Session) -> None:
+    """Idempotently populate demo users and realistic sample events."""
+    _seed_users(UserRepository(db))
+    _seed_events(EventRepository(db), datetime.now(timezone.utc))
 
 
 def main() -> None:
