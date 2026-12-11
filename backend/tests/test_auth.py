@@ -1,7 +1,8 @@
+import jwt
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from app.config import Settings
+from app.config import Settings, settings
 from app.database import Base, create_db_engine, get_db
 from app.models.user import User, UserRole
 
@@ -85,3 +86,141 @@ class TestUserModel:
         with pytest.raises(IntegrityError):
             db_session.commit()
         db_session.rollback()
+
+
+class TestAuthEndpoints:
+    def test_register_creates_user_with_default_user_role(self, client, db_session):
+        response = client.post(
+            "/api/auth/register",
+            json={
+                "name": "Alice Smith",
+                "email": "alice@example.com",
+                "password": "StrongPassword123!",
+            },
+        )
+        assert response.status_code == 201
+        data = response.json()
+        assert data["id"] is not None
+        assert data["name"] == "Alice Smith"
+        assert data["email"] == "alice@example.com"
+        assert data["role"] == "user"
+        assert "password" not in data
+        assert "password_hash" not in data
+
+        persisted = db_session.query(User).filter(User.email == "alice@example.com").one()
+        assert persisted.password_hash != "StrongPassword123!"
+        assert persisted.password_hash.startswith("$2")
+
+    def test_register_supports_explicit_admin_role(self, client):
+        response = client.post(
+            "/api/auth/register",
+            json={
+                "name": "Admin User",
+                "email": "admin@example.com",
+                "password": "AdminPassword123!",
+                "role": "admin",
+            },
+        )
+        assert response.status_code == 201
+        data = response.json()
+        assert data["role"] == "admin"
+
+    def test_register_rejects_invalid_role(self, client):
+        response = client.post(
+            "/api/auth/register",
+            json={
+                "name": "Bad Role",
+                "email": "badrole@example.com",
+                "password": "Password123!",
+                "role": "superadmin",
+            },
+        )
+        assert response.status_code == 422
+
+    def test_register_rejects_duplicate_email_with_conflict(self, client):
+        payload = {
+            "name": "Bob",
+            "email": "bob@example.com",
+            "password": "Password123!",
+        }
+        first = client.post("/api/auth/register", json=payload)
+        assert first.status_code == 201
+
+        second = client.post(
+            "/api/auth/register",
+            json={
+                "name": "Bob Duplicate",
+                "email": "BOB@example.com",
+                "password": "AnotherPassword123!",
+            },
+        )
+        assert second.status_code in (400, 409)
+        assert "detail" in second.json()
+
+    def test_login_returns_jwt_token_and_user_details(self, client):
+        register_resp = client.post(
+            "/api/auth/register",
+            json={
+                "name": "Charlie",
+                "email": "charlie@example.com",
+                "password": "CharliePass123!",
+                "role": "admin",
+            },
+        )
+        assert register_resp.status_code == 201
+        created_user = register_resp.json()
+
+        login_resp = client.post(
+            "/api/auth/login",
+            json={
+                "email": "charlie@example.com",
+                "password": "CharliePass123!",
+            },
+        )
+        assert login_resp.status_code == 200
+        body = login_resp.json()
+        assert body["token_type"] == "bearer"
+        assert body["access_token"]
+        assert body["user"] == {
+            "id": created_user["id"],
+            "name": "Charlie",
+            "email": "charlie@example.com",
+            "role": "admin",
+        }
+
+        decoded = jwt.decode(
+            body["access_token"],
+            settings.SECRET_KEY,
+            algorithms=[settings.ALGORITHM],
+        )
+        assert decoded["sub"] == str(created_user["id"])
+        assert decoded["role"] == "admin"
+        assert "exp" in decoded
+
+    def test_login_rejects_wrong_password(self, client):
+        client.post(
+            "/api/auth/register",
+            json={
+                "name": "Dana",
+                "email": "dana@example.com",
+                "password": "CorrectPassword123!",
+            },
+        )
+        response = client.post(
+            "/api/auth/login",
+            json={
+                "email": "dana@example.com",
+                "password": "WrongPassword!",
+            },
+        )
+        assert response.status_code == 401
+
+    def test_login_rejects_unknown_email(self, client):
+        response = client.post(
+            "/api/auth/login",
+            json={
+                "email": "nobody@example.com",
+                "password": "SomePassword123!",
+            },
+        )
+        assert response.status_code == 401

@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
 # Ensure backend/ is on sys.path whether pytest is invoked from repo root or backend/
@@ -9,7 +10,7 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.database import Base, create_db_engine, init_db  # noqa: E402
+from app.database import Base, create_db_engine, get_db, init_db  # noqa: E402
 
 
 @pytest.fixture()
@@ -44,3 +45,29 @@ def db_session(db_engine):
         yield session
     finally:
         session.close()
+
+
+@pytest.fixture()
+def client(db_engine):
+    """Provide a FastAPI TestClient wired to the isolated test database file."""
+    from app.main import app
+
+    TestingSessionLocal = sessionmaker(
+        autocommit=False,
+        autoflush=False,
+        bind=db_engine,
+    )
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()
