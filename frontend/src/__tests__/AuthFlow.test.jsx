@@ -83,7 +83,7 @@ describe("AuthContext & Navbar RBAC", () => {
     expect(screen.getByRole("link", { name: /my bookings/i })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /admin panel/i })).not.toBeInTheDocument();
     expect(screen.getByText("Demo User")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /logout/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^logout$/i })).toBeInTheDocument();
 
     unmount();
 
