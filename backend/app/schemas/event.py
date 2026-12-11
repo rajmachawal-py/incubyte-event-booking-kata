@@ -16,6 +16,18 @@ class EventCreateRequest(BaseModel):
     seats_available: int = Field(ge=0)
 
 
+class EventUpdateRequest(BaseModel):
+    """Payload for updating an existing event."""
+
+    event_code: str | None = Field(default=None, min_length=1, max_length=64)
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    venue: str | None = Field(default=None, min_length=1, max_length=255)
+    category: str | None = Field(default=None, min_length=1, max_length=100)
+    date_time: datetime | None = None
+    ticket_price: Decimal | None = Field(default=None, ge=0)
+    seats_available: int | None = Field(default=None, ge=0)
+
+
 class EventResponse(BaseModel):
     """Public representation of an event returned by API endpoints."""
 

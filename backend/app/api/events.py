@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Depends, status
+from datetime import datetime
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api.deps import get_current_user, get_event_repository, require_admin
 from app.models.user import User
 from app.repositories.event_repo import EventRepository
-from app.schemas.event import EventCreateRequest, EventResponse
+from app.schemas.event import EventCreateRequest, EventResponse, EventUpdateRequest
 from app.services.event_service import EventService
 
 router = APIRouter(prefix="/api/events", tags=["events"])
@@ -39,3 +42,51 @@ def list_events(
     """List all upcoming events ordered chronologically."""
     events = event_service.list_upcoming_events()
     return [EventResponse.model_validate(event) for event in events]
+
+
+@router.get("/search", response_model=list[EventResponse])
+def search_events(
+    name: str | None = Query(default=None),
+    venue: str | None = Query(default=None),
+    category: str | None = Query(default=None),
+    start_date: datetime | None = Query(default=None),
+    end_date: datetime | None = Query(default=None),
+    min_price: Decimal | None = Query(default=None, ge=0),
+    max_price: Decimal | None = Query(default=None, ge=0),
+    _current_user: User = Depends(get_current_user),
+    event_service: EventService = Depends(get_event_service),
+) -> list[EventResponse]:
+    """Search events by optional name, venue, category, date range, and price range."""
+    events = event_service.search_events(
+        name=name,
+        venue=venue,
+        category=category,
+        start_date=start_date,
+        end_date=end_date,
+        min_price=min_price,
+        max_price=max_price,
+    )
+    return [EventResponse.model_validate(event) for event in events]
+
+
+@router.put("/{event_id}", response_model=EventResponse)
+def update_event(
+    event_id: int,
+    payload: EventUpdateRequest,
+    _admin: User = Depends(require_admin),
+    event_service: EventService = Depends(get_event_service),
+) -> EventResponse:
+    """Update an existing event's details (Admin only)."""
+    event = event_service.update_event(event_id, payload)
+    return EventResponse.model_validate(event)
+
+
+@router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_event(
+    event_id: int,
+    _admin: User = Depends(require_admin),
+    event_service: EventService = Depends(get_event_service),
+) -> Response:
+    """Delete an existing event (Admin only)."""
+    event_service.delete_event(event_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

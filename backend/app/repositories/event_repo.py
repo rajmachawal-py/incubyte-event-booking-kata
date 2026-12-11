@@ -15,6 +15,10 @@ class EventRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
+    def get_by_id(self, event_id: int) -> Event | None:
+        """Fetch an event by primary key ID."""
+        return self.db.query(Event).filter(Event.id == event_id).first()
+
     def get_by_event_code(self, event_code: str) -> Event | None:
         """Fetch an event matching event_code case-insensitively."""
         normalized = event_code.strip().lower()
@@ -46,13 +50,22 @@ class EventRepository:
             seats_available=seats_available,
         )
         self.db.add(event)
+        return self.save(event, event_code=event_code)
+
+    def save(self, event: Event, *, event_code: str | None = None) -> Event:
+        """Commit changes to an Event instance and refresh it."""
         try:
             self.db.commit()
         except IntegrityError as exc:
             self.db.rollback()
-            raise DuplicateEventCodeError(event_code) from exc
+            raise DuplicateEventCodeError(event_code or event.event_code) from exc
         self.db.refresh(event)
         return event
+
+    def delete(self, event: Event) -> None:
+        """Delete an Event record and commit the transaction."""
+        self.db.delete(event)
+        self.db.commit()
 
     def list_upcoming(self, now_utc: datetime) -> list[Event]:
         """Return upcoming events strictly after now_utc ordered chronologically."""
@@ -62,3 +75,34 @@ class EventRepository:
             .order_by(Event.date_time.asc())
             .all()
         )
+
+    def search(
+        self,
+        *,
+        name: str | None = None,
+        venue: str | None = None,
+        category: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+        min_price: Decimal | None = None,
+        max_price: Decimal | None = None,
+    ) -> list[Event]:
+        """Search events matching all supplied optional filter criteria."""
+        query = self.db.query(Event)
+
+        if name:
+            query = query.filter(Event.name.ilike(f"%{name.strip()}%"))
+        if venue:
+            query = query.filter(Event.venue.ilike(f"%{venue.strip()}%"))
+        if category:
+            query = query.filter(func.lower(Event.category) == category.strip().lower())
+        if start_date is not None:
+            query = query.filter(Event.date_time >= start_date)
+        if end_date is not None:
+            query = query.filter(Event.date_time <= end_date)
+        if min_price is not None:
+            query = query.filter(Event.ticket_price >= min_price)
+        if max_price is not None:
+            query = query.filter(Event.ticket_price <= max_price)
+
+        return query.order_by(Event.date_time.asc()).all()
