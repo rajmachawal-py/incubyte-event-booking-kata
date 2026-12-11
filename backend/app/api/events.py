@@ -3,8 +3,12 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from app.api.bookings import get_booking_service
-from app.api.deps import get_current_user, get_event_repository, require_admin
+from app.api.deps import (
+    get_booking_service,
+    get_current_user,
+    get_event_repository,
+    require_admin,
+)
 from app.models.user import User
 from app.repositories.event_repo import EventRepository
 from app.schemas.booking import AddSeatsRequest

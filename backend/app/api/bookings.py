@@ -1,28 +1,11 @@
 from fastapi import APIRouter, Depends, status
-from sqlalchemy.orm import Session
 
-from app.api.deps import (
-    get_booking_repository,
-    get_current_user,
-    get_event_repository,
-)
-from app.database import get_db
+from app.api.deps import get_booking_service, get_current_user
 from app.models.user import User
-from app.repositories.booking_repo import BookingRepository
-from app.repositories.event_repo import EventRepository
 from app.schemas.booking import BookingCreateRequest, BookingResponse
 from app.services.booking_service import BookingService
 
 router = APIRouter(tags=["bookings"])
-
-
-def get_booking_service(
-    db: Session = Depends(get_db),
-    booking_repo: BookingRepository = Depends(get_booking_repository),
-    event_repo: EventRepository = Depends(get_event_repository),
-) -> BookingService:
-    """Build a BookingService wired with transactional repositories."""
-    return BookingService(db=db, booking_repo=booking_repo, event_repo=event_repo)
 
 
 @router.post(

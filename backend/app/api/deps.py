@@ -9,6 +9,7 @@ from app.repositories.booking_repo import BookingRepository
 from app.repositories.event_repo import EventRepository
 from app.repositories.user_repo import UserRepository
 from app.services.auth_service import extract_user_id_from_token
+from app.services.booking_service import BookingService
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -26,6 +27,15 @@ def get_event_repository(db: Session = Depends(get_db)) -> EventRepository:
 def get_booking_repository(db: Session = Depends(get_db)) -> BookingRepository:
     """Provide a BookingRepository bound to the current request's database session."""
     return BookingRepository(db)
+
+
+def get_booking_service(
+    db: Session = Depends(get_db),
+    booking_repo: BookingRepository = Depends(get_booking_repository),
+    event_repo: EventRepository = Depends(get_event_repository),
+) -> BookingService:
+    """Build a BookingService wired with transactional repositories."""
+    return BookingService(db=db, booking_repo=booking_repo, event_repo=event_repo)
 
 
 def get_current_user(

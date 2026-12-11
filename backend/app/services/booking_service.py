@@ -40,18 +40,29 @@ class BookingService:
                 f"{field_name} must be a whole number >= 1."
             )
 
+    @staticmethod
+    def _has_event_started(event: Event) -> bool:
+        return event.date_time <= datetime.now(timezone.utc)
+
+    def _lock_event_or_raise(self, event_id: int) -> Event:
+        event = self.event_repo.get_by_id_for_update(event_id)
+        if event is None:
+            raise EventNotFoundError(event_id)
+        return event
+
+    def _refresh_booking_with_event(self, booking: Booking) -> Booking:
+        self.db.refresh(booking)
+        _ = booking.event
+        return booking
+
     def book_tickets(self, *, user_id: int, event_id: int, tickets: int) -> Booking:
         """Atomically reserve tickets for an upcoming event and lock price snapshot."""
         self._validate_positive_whole_number(tickets, "tickets")
 
         with atomic_write_transaction(self.db):
-            event = self.event_repo.get_by_id_for_update(event_id)
-            if event is None:
-                raise EventNotFoundError(event_id)
-
-            if event.date_time <= datetime.now(timezone.utc):
+            event = self._lock_event_or_raise(event_id)
+            if self._has_event_started(event):
                 raise PastEventBookingError()
-
             if tickets > event.seats_available:
                 raise InsufficientSeatsError(event.seats_available)
 
@@ -64,18 +75,14 @@ class BookingService:
                 total_price=total_price,
             )
 
-        self.db.refresh(booking)
-        _ = booking.event
-        return booking
+        return self._refresh_booking_with_event(booking)
 
     def add_seats(self, *, event_id: int, seats: int) -> Event:
         """Atomically increase available seats for an event."""
         self._validate_positive_whole_number(seats, "seats")
 
         with atomic_write_transaction(self.db):
-            event = self.event_repo.get_by_id_for_update(event_id)
-            if event is None:
-                raise EventNotFoundError(event_id)
+            event = self._lock_event_or_raise(event_id)
             event.seats_available += seats
 
         self.db.refresh(event)
@@ -91,23 +98,16 @@ class BookingService:
             booking = self.booking_repo.get_by_id_for_update(booking_id)
             if booking is None:
                 raise BookingNotFoundError(booking_id)
-
             if booking.user_id != user_id:
                 raise UnauthorizedBookingActionError()
-
             if booking.status == BookingStatus.CANCELLED:
                 raise BookingAlreadyCancelledError()
 
-            event = self.event_repo.get_by_id_for_update(booking.event_id)
-            if event is None:
-                raise EventNotFoundError(booking.event_id)
-
-            if event.date_time <= datetime.now(timezone.utc):
+            event = self._lock_event_or_raise(booking.event_id)
+            if self._has_event_started(event):
                 raise CancellationWindowClosedError()
 
             booking.status = BookingStatus.CANCELLED
             event.seats_available += booking.tickets
 
-        self.db.refresh(booking)
-        _ = booking.event
-        return booking
+        return self._refresh_booking_with_event(booking)
