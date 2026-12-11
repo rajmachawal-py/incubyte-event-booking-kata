@@ -60,5 +60,6 @@ Desktop.ini
 # === Local Workspace & Assessment Helpers (Do Not Push) ===
 *.local.md
 *.bundle
+implementation_plan.md
 create_project_structure.py
 Event Ticket Booking System Incubyte Assessment.pdf
