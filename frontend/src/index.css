@@ -45,3 +45,13 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+@layer components {
+  .input-field {
+    @apply mt-1.5 block min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-ink placeholder:text-gray-400 focus:border-teal-700;
+  }
+
+  .btn-primary {
+    @apply inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60;
+  }
+}
