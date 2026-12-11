@@ -1,0 +1,34 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from app.api.auth import router as auth_router
+from app.database import init_db
+from app.exceptions import DomainError
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Initialize persistent database schema on application startup."""
+    init_db()
+    yield
+
+
+app = FastAPI(
+    title="Event Ticket Booking System API",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+
+@app.exception_handler(DomainError)
+async def domain_error_handler(_request: Request, exc: DomainError) -> JSONResponse:
+    """Translate domain exceptions into consistent HTTP error responses."""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.message},
+    )
+
+
+app.include_router(auth_router)
