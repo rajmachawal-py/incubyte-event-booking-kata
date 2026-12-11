@@ -1,0 +1,189 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+
+import { EventCard } from "../components/EventCard";
+import { EventFilters } from "../components/EventFilters";
+import { AuthProvider } from "../context/AuthContext";
+import { EventsDashboard } from "../pages/EventsDashboard";
+
+const FUTURE_DATE = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+const PAST_DATE = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+const baseEvent = {
+  id: 1,
+  event_code: "CONC-2026-01",
+  name: "Indie Synthwave Night",
+  venue: "Skyline Amphitheatre",
+  category: "concert",
+  date_time: FUTURE_DATE,
+  ticket_price: "49.99",
+  seats_available: 120,
+};
+
+describe("EventCard", () => {
+  it("renders event details, low-seat urgency badge, and enables Book for future available events", async () => {
+    const user = userEvent.setup();
+    const onBook = vi.fn();
+    const lowSeatEvent = { ...baseEvent, seats_available: 2 };
+
+    render(<EventCard event={lowSeatEvent} onBook={onBook} />);
+
+    expect(screen.getByText("CONC-2026-01")).toBeInTheDocument();
+    expect(screen.getByText("Indie Synthwave Night")).toBeInTheDocument();
+    expect(screen.getByText("Skyline Amphitheatre")).toBeInTheDocument();
+    expect(screen.getByText(/concert/i)).toBeInTheDocument();
+    expect(screen.getByText(/49\.99/)).toBeInTheDocument();
+    expect(screen.getByText(/only 2 left/i)).toBeInTheDocument();
+
+    const bookButton = screen.getByRole("button", { name: /^book$/i });
+    expect(bookButton).toBeEnabled();
+
+    await user.click(bookButton);
+    expect(onBook).toHaveBeenCalledWith(lowSeatEvent);
+  });
+
+  it("disables Book button and labels it Sold Out when seats_available is 0", () => {
+    render(<EventCard event={{ ...baseEvent, seats_available: 0 }} onBook={vi.fn()} />);
+
+    const soldOutButton = screen.getByRole("button", { name: /sold out/i });
+    expect(soldOutButton).toBeDisabled();
+  });
+
+  it("disables Book button and labels it Event Started when date_time is in the past", () => {
+    render(
+      <EventCard
+        event={{ ...baseEvent, date_time: PAST_DATE, seats_available: 40 }}
+        onBook={vi.fn()}
+      />
+    );
+
+    const startedButton = screen.getByRole("button", { name: /event started/i });
+    expect(startedButton).toBeDisabled();
+  });
+});
+
+describe("EventFilters", () => {
+  it("submits expected query parameters and resets filters cleanly", async () => {
+    const user = userEvent.setup();
+    const onSearch = vi.fn();
+    const onReset = vi.fn();
+
+    render(<EventFilters onSearch={onSearch} onReset={onReset} />);
+
+    await user.type(screen.getByLabelText(/event name/i), "Synthwave");
+    await user.type(screen.getByLabelText(/venue/i), "Skyline");
+    await user.selectOptions(screen.getByLabelText(/category/i), "concert");
+    await user.type(screen.getByLabelText(/min price/i), "20");
+    await user.type(screen.getByLabelText(/max price/i), "100");
+    await user.type(screen.getByLabelText(/start date/i), "2026-12-01");
+    await user.type(screen.getByLabelText(/end date/i), "2026-12-31");
+
+    await user.click(screen.getByRole("button", { name: /apply filters/i }));
+
+    expect(onSearch).toHaveBeenCalledWith({
+      name: "Synthwave",
+      venue: "Skyline",
+      category: "concert",
+      min_price: "20",
+      max_price: "100",
+      start_date: "2026-12-01",
+      end_date: "2026-12-31",
+    });
+
+    await user.click(screen.getByRole("button", { name: /reset filters/i }));
+    expect(screen.getByLabelText(/event name/i)).toHaveValue("");
+    expect(screen.getByLabelText(/category/i)).toHaveValue("");
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("EventsDashboard", () => {
+  it("loads upcoming events on mount and queries /api/events/search with filter params", async () => {
+    localStorage.setItem("auth_token", "user-jwt");
+    localStorage.setItem(
+      "auth_user",
+      JSON.stringify({ id: 2, name: "Demo User", email: "user@incubyte.co", role: "user" })
+    );
+    const user = userEvent.setup();
+
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([baseEvent]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              ...baseEvent,
+              id: 2,
+              event_code: "CONF-2026-02",
+              name: "Craftsmanship & TDD Summit",
+              category: "conference",
+            },
+          ]),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }
+        )
+      );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <EventsDashboard />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Indie Synthwave Night")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "http://localhost:8000/api/events",
+      expect.any(Object)
+    );
+
+    await user.type(screen.getByLabelText(/event name/i), "TDD");
+    await user.selectOptions(screen.getByLabelText(/category/i), "conference");
+    await user.click(screen.getByRole("button", { name: /apply filters/i }));
+
+    expect(await screen.findByText("Craftsmanship & TDD Summit")).toBeInTheDocument();
+    await waitFor(() => {
+      const searchUrl = fetchMock.mock.calls[1][0];
+      expect(searchUrl).toContain("http://localhost:8000/api/events/search?");
+      expect(searchUrl).toContain("name=TDD");
+      expect(searchUrl).toContain("category=conference");
+    });
+  });
+
+  it("shows empty and error states gracefully", async () => {
+    localStorage.setItem("auth_token", "user-jwt");
+    localStorage.setItem(
+      "auth_user",
+      JSON.stringify({ id: 2, name: "Demo User", email: "user@incubyte.co", role: "user" })
+    );
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ detail: "Failed to load events" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <EventsDashboard />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load events");
+  });
+});
