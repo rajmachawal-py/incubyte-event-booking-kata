@@ -17,6 +17,11 @@ from app.schemas.auth import UserLoginRequest, UserRegisterRequest
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
+def normalize_email(email: str) -> str:
+    """Normalize email addresses consistently for storage and lookup."""
+    return email.strip().lower()
+
+
 def hash_password(password: str) -> str:
     """Hash a plaintext password using bcrypt."""
     return pwd_context.hash(password)
@@ -60,22 +65,21 @@ class AuthService:
 
     def register(self, payload: UserRegisterRequest) -> User:
         """Register a new user after ensuring email uniqueness."""
-        normalized_email = payload.email.strip().lower()
-        existing = self.user_repo.get_by_email(normalized_email)
-        if existing is not None:
+        email = normalize_email(payload.email)
+        if self.user_repo.get_by_email(email) is not None:
             raise DuplicateEmailError()
 
         return self.user_repo.create(
             name=payload.name.strip(),
-            email=normalized_email,
+            email=email,
             password_hash=hash_password(payload.password),
             role=payload.role,
         )
 
     def login(self, payload: UserLoginRequest) -> tuple[str, User]:
         """Authenticate a user and return a signed JWT along with the user."""
-        normalized_email = payload.email.strip().lower()
-        user = self.user_repo.get_by_email(normalized_email)
+        email = normalize_email(payload.email)
+        user = self.user_repo.get_by_email(email)
         if user is None or not verify_password(payload.password, user.password_hash):
             raise InvalidCredentialsError()
 

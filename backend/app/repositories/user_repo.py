@@ -1,5 +1,7 @@
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.exceptions import DuplicateEmailError
 from app.models.user import User, UserRole
 
 
@@ -25,7 +27,7 @@ class UserRepository:
         password_hash: str,
         role: UserRole = UserRole.USER,
     ) -> User:
-        """Persist and return a new User record."""
+        """Persist and return a new User record, guarding against concurrent duplicates."""
         user = User(
             name=name,
             email=email,
@@ -33,6 +35,10 @@ class UserRepository:
             role=role,
         )
         self.db.add(user)
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise DuplicateEmailError() from exc
         self.db.refresh(user)
         return user

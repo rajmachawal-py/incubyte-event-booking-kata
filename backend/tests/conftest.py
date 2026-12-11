@@ -48,9 +48,11 @@ def db_session(db_engine):
 
 
 @pytest.fixture()
-def client(db_engine):
+def client(db_engine, monkeypatch):
     """Provide a FastAPI TestClient wired to the isolated test database file."""
-    from app.main import app
+    import app.main as main_module
+
+    monkeypatch.setattr(main_module, "init_db", lambda target_engine=db_engine: init_db(db_engine))
 
     TestingSessionLocal = sessionmaker(
         autocommit=False,
@@ -65,9 +67,9 @@ def client(db_engine):
         finally:
             db.close()
 
-    app.dependency_overrides[get_db] = override_get_db
+    main_module.app.dependency_overrides[get_db] = override_get_db
     try:
-        with TestClient(app) as test_client:
+        with TestClient(main_module.app) as test_client:
             yield test_client
     finally:
-        app.dependency_overrides.clear()
+        main_module.app.dependency_overrides.clear()
