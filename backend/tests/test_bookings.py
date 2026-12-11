@@ -375,3 +375,47 @@ class TestBookingEndpoints:
         assert resp.status_code == 400
         db_session.refresh(db_event)
         assert db_event.seats_available == 8
+
+
+
+class TestDemoSeedAndCors:
+    def test_seed_demo_data_is_idempotent_and_covers_required_scenarios(self, db_session):
+        from app.seed import seed_demo_data
+        from app.services.auth_service import verify_password
+
+        seed_demo_data(db_session)
+        seed_demo_data(db_session)
+
+        users = db_session.query(User).all()
+        assert len(users) == 2
+
+        admin = db_session.query(User).filter(User.email == "admin@incubyte.co").one()
+        assert admin.role == UserRole.ADMIN
+        assert verify_password("Admin@123", admin.password_hash)
+
+        demo_user = db_session.query(User).filter(User.email == "user@incubyte.co").one()
+        assert demo_user.role == UserRole.USER
+        assert verify_password("User@123", demo_user.password_hash)
+
+        events = db_session.query(Event).all()
+        assert len(events) == 6
+        categories = {e.category for e in events}
+        assert {"concert", "conference", "sports", "theatre"}.issubset(categories)
+
+        now = datetime.now(timezone.utc)
+        assert any(e.date_time <= now for e in events)
+        upcoming = [e for e in events if e.date_time > now]
+        assert any(e.seats_available == 2 for e in upcoming)
+        assert any(e.seats_available == 0 for e in upcoming)
+        assert any(e.seats_available > 2 for e in upcoming)
+
+    def test_cors_allows_react_frontend_origin(self, client):
+        response = client.options(
+            "/api/events",
+            headers={
+                "Origin": "http://localhost:5173",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert response.status_code == 200
+        assert response.headers.get("access-control-allow-origin") == "http://localhost:5173"
