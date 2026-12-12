@@ -103,8 +103,12 @@ def _seed_users(user_repo: UserRepository) -> None:
 
 def _seed_events(event_repo: EventRepository, now: datetime) -> None:
     for spec in _build_demo_events(now):
-        if event_repo.get_by_event_code(spec["event_code"]) is None:
+        existing = event_repo.get_by_event_code(spec["event_code"])
+        if existing is None:
             event_repo.create(**spec)
+        elif existing.total_seats <= existing.seats_available and spec["total_seats"] > existing.total_seats:
+            existing.total_seats = spec["total_seats"]
+            event_repo.save(existing)
 
 
 def seed_demo_data(db: Session) -> None:

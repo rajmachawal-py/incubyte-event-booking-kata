@@ -3,6 +3,12 @@ import { generateSeatRows } from "../utils/seatLayout";
 const SEAT_BUTTON_BASE =
   "inline-flex h-9 w-10 items-center justify-center rounded-md border text-xs font-semibold transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-teal-500";
 
+const SEAT_LEGEND_ITEMS = [
+  { label: "Available", swatchClass: "border-slate-300 bg-white" },
+  { label: "Selected", swatchClass: "border-emerald-700 bg-emerald-600" },
+  { label: "Booked", swatchClass: "border-gray-300 bg-gray-200" },
+];
+
 function getSeatButtonState(seatLabel, bookedSet, selectedSet, maxReached) {
   if (bookedSet.has(seatLabel)) {
     return {
@@ -110,27 +116,12 @@ export function CinemaSeatMap({
 
       {/* Legend */}
       <div className="flex flex-wrap items-center justify-center gap-4 border-t border-gray-200 pt-3 text-xs text-muted">
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="h-3.5 w-3.5 rounded border border-slate-300 bg-white"
-          />
-          <span>Available</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="h-3.5 w-3.5 rounded border border-emerald-700 bg-emerald-600"
-          />
-          <span>Selected</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="h-3.5 w-3.5 rounded border border-gray-300 bg-gray-200"
-          />
-          <span>Booked</span>
-        </span>
+        {SEAT_LEGEND_ITEMS.map(({ label, swatchClass }) => (
+          <span key={label} className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className={`h-3.5 w-3.5 rounded border ${swatchClass}`} />
+            <span>{label}</span>
+          </span>
+        ))}
       </div>
 
       {/* Selected seats summary */}

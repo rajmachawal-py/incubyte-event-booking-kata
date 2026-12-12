@@ -37,3 +37,13 @@ export function getTotalSeats(event) {
 export function formatCapacitySummary(seatsAvailable, totalSeats) {
   return `${seatsAvailable} / ${totalSeats} seats remaining`;
 }
+
+export function sortSeatsByLayout(seats, totalSeats) {
+  const ordered = generateSeatRows(totalSeats).flatMap((row) => row.seats);
+  const indexMap = new Map(ordered.map((label, idx) => [label, idx]));
+  return [...seats].sort(
+    (a, b) =>
+      (indexMap.get(a) ?? Number.MAX_SAFE_INTEGER) -
+      (indexMap.get(b) ?? Number.MAX_SAFE_INTEGER)
+  );
+}

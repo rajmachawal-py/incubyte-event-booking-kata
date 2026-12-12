@@ -1,7 +1,7 @@
 from collections.abc import Generator
 from contextlib import contextmanager
 
-from sqlalchemy import Engine, create_engine, event, text
+from sqlalchemy import Engine, create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import settings
@@ -36,11 +36,34 @@ engine = create_db_engine(settings.DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
+def _ensure_legacy_columns(target_engine: Engine) -> None:
+    """Safely add new schema columns when upgrading an existing persistent database."""
+    inspector = inspect(target_engine)
+    table_names = set(inspector.get_table_names())
+
+    with target_engine.begin() as conn:
+        if "events" in table_names:
+            event_cols = {col["name"] for col in inspector.get_columns("events")}
+            if "total_seats" not in event_cols:
+                conn.execute(
+                    text("ALTER TABLE events ADD COLUMN total_seats INTEGER NOT NULL DEFAULT 0")
+                )
+                conn.execute(
+                    text("UPDATE events SET total_seats = seats_available WHERE total_seats = 0")
+                )
+
+        if "bookings" in table_names:
+            booking_cols = {col["name"] for col in inspector.get_columns("bookings")}
+            if "booked_seats" not in booking_cols:
+                conn.execute(text("ALTER TABLE bookings ADD COLUMN booked_seats JSON"))
+
+
 def init_db(target_engine: Engine = engine) -> None:
-    """Create all registered ORM tables on the given engine."""
+    """Create all registered ORM tables and ensure schema columns on the given engine."""
     import app.models  # noqa: F401 - ensures all models are registered on Base.metadata
 
     Base.metadata.create_all(bind=target_engine)
+    _ensure_legacy_columns(target_engine)
 
 
 def get_db() -> Generator[Session, None, None]:

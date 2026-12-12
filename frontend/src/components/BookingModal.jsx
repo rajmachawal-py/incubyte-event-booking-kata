@@ -5,21 +5,13 @@ import { apiRequest } from "../api/client";
 import { formatDateTime, formatPrice } from "../utils/formatters";
 import {
   formatCapacitySummary,
-  generateSeatRows,
   getTotalSeats,
   isMovieCategory,
+  sortSeatsByLayout,
 } from "../utils/seatLayout";
 import { CinemaSeatMap } from "./CinemaSeatMap";
 import { FormAlert } from "./FormAlert";
 import { Modal } from "./Modal";
-
-function sortSeatsByLayout(seats, totalSeats) {
-  const ordered = generateSeatRows(totalSeats).flatMap((row) => row.seats);
-  const indexMap = new Map(ordered.map((label, idx) => [label, idx]));
-  return [...seats].sort(
-    (a, b) => (indexMap.get(a) ?? Number.MAX_SAFE_INTEGER) - (indexMap.get(b) ?? Number.MAX_SAFE_INTEGER)
-  );
-}
 
 export function BookingModal({ event, onClose, onSuccess }) {
   const [rawTickets, setRawTickets] = useState("1");
