@@ -54,6 +54,37 @@ export function AdminDashboard() {
   const totalSeats = events.reduce((sum, e) => sum + Number(e.seats_available || 0), 0);
   const soldOutEvents = events.filter((e) => e.seats_available === 0).length;
 
+  const kpiCards = [
+    {
+      testId: "kpi-total-events",
+      label: "Total Events",
+      value: totalEvents,
+      Icon: CalendarDays,
+      iconClass: "text-teal-800",
+    },
+    {
+      testId: "kpi-upcoming-events",
+      label: "Upcoming Events",
+      value: upcomingEvents,
+      Icon: CalendarClock,
+      iconClass: "text-sky-800",
+    },
+    {
+      testId: "kpi-total-seats",
+      label: "Total Seats Available",
+      value: totalSeats,
+      Icon: Armchair,
+      iconClass: "text-teal-800",
+    },
+    {
+      testId: "kpi-sold-out",
+      label: "Sold-Out Events",
+      value: soldOutEvents,
+      Icon: TicketX,
+      iconClass: "text-rose-700",
+    },
+  ];
+
   const handleSaved = (savedEvent, isEditing) => {
     setEvents((prev) =>
       isEditing
@@ -125,49 +156,19 @@ export function AdminDashboard() {
       </div>
 
       <section aria-label="Event summary metrics" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div
-          data-testid="kpi-total-events"
-          className="rounded-2xl border border-gray-200 bg-surface p-5 shadow-sm"
-        >
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted">
-            <span>Total Events</span>
-            <CalendarDays className="h-4 w-4 text-teal-800" aria-hidden="true" />
+        {kpiCards.map(({ testId, label, value, Icon, iconClass }) => (
+          <div
+            key={testId}
+            data-testid={testId}
+            className="rounded-2xl border border-gray-200 bg-surface p-5 shadow-sm"
+          >
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted">
+              <span>{label}</span>
+              <Icon className={`h-4 w-4 ${iconClass}`} aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-3xl font-bold text-ink">{value}</p>
           </div>
-          <p className="mt-2 text-3xl font-bold text-ink">{totalEvents}</p>
-        </div>
-
-        <div
-          data-testid="kpi-upcoming-events"
-          className="rounded-2xl border border-gray-200 bg-surface p-5 shadow-sm"
-        >
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted">
-            <span>Upcoming Events</span>
-            <CalendarClock className="h-4 w-4 text-sky-800" aria-hidden="true" />
-          </div>
-          <p className="mt-2 text-3xl font-bold text-ink">{upcomingEvents}</p>
-        </div>
-
-        <div
-          data-testid="kpi-total-seats"
-          className="rounded-2xl border border-gray-200 bg-surface p-5 shadow-sm"
-        >
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted">
-            <span>Total Seats Available</span>
-            <Armchair className="h-4 w-4 text-teal-800" aria-hidden="true" />
-          </div>
-          <p className="mt-2 text-3xl font-bold text-ink">{totalSeats}</p>
-        </div>
-
-        <div
-          data-testid="kpi-sold-out"
-          className="rounded-2xl border border-gray-200 bg-surface p-5 shadow-sm"
-        >
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted">
-            <span>Sold-Out Events</span>
-            <TicketX className="h-4 w-4 text-rose-700" aria-hidden="true" />
-          </div>
-          <p className="mt-2 text-3xl font-bold text-ink">{soldOutEvents}</p>
-        </div>
+        ))}
       </section>
 
       <FormAlert message={error} />

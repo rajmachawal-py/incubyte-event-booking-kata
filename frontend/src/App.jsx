@@ -22,7 +22,7 @@ function ProtectedRoute({ children, adminOnly = false }) {
 export function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <div className="min-h-screen bg-canvas text-ink">
           <Navbar />
           <Routes>
