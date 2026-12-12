@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 class EventCreateRequest(BaseModel):
     """Payload for creating a new event."""
 
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     event_code: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=255)
     venue: str = Field(min_length=1, max_length=255)
@@ -18,6 +20,8 @@ class EventCreateRequest(BaseModel):
 
 class EventUpdateRequest(BaseModel):
     """Payload for updating an existing event."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
 
     event_code: str | None = Field(default=None, min_length=1, max_length=64)
     name: str | None = Field(default=None, min_length=1, max_length=255)

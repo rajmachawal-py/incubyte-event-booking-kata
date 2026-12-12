@@ -43,6 +43,16 @@ async def domain_error_handler(_request: Request, exc: DomainError) -> JSONRespo
     )
 
 
+@app.get("/", tags=["health"])
+def read_root() -> dict[str, str]:
+    """Basic API health and documentation discovery endpoint."""
+    return {
+        "status": "ok",
+        "service": "Event Ticket Booking System API",
+        "docs": "/docs",
+    }
+
+
 app.include_router(auth_router)
 app.include_router(events_router)
 app.include_router(bookings_router)
