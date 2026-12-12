@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class EventCreateRequest(BaseModel):
@@ -16,6 +16,13 @@ class EventCreateRequest(BaseModel):
     date_time: datetime
     ticket_price: Decimal = Field(ge=0)
     seats_available: int = Field(ge=0)
+    total_seats: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def validate_seat_capacity(self) -> "EventCreateRequest":
+        if self.total_seats is not None and self.seats_available > self.total_seats:
+            raise ValueError("seats_available cannot exceed total_seats.")
+        return self
 
 
 class EventUpdateRequest(BaseModel):
@@ -30,6 +37,7 @@ class EventUpdateRequest(BaseModel):
     date_time: datetime | None = None
     ticket_price: Decimal | None = Field(default=None, ge=0)
     seats_available: int | None = Field(default=None, ge=0)
+    total_seats: int | None = Field(default=None, ge=0)
 
 
 class EventResponse(BaseModel):
@@ -43,5 +51,16 @@ class EventResponse(BaseModel):
     date_time: datetime
     ticket_price: Decimal
     seats_available: int
+    total_seats: int
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class EventSeatsResponse(BaseModel):
+    """Availability and reserved seat labels for an event."""
+
+    event_id: int
+    category: str
+    total_seats: int
+    seats_available: int
+    booked_seats: list[str]

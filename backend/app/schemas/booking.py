@@ -11,6 +11,7 @@ class BookingCreateRequest(BaseModel):
     """Payload for booking tickets for an event."""
 
     tickets: StrictInt = Field(ge=1)
+    seat_numbers: list[str] | None = None
 
 
 class AddSeatsRequest(BaseModel):
@@ -29,6 +30,7 @@ class BookingResponse(BaseModel):
     total_price: Decimal
     booked_at: datetime
     status: BookingStatus
+    booked_seats: list[str] | None = None
     event: EventResponse
 
     model_config = ConfigDict(from_attributes=True)

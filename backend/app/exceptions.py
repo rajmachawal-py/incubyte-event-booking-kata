@@ -120,3 +120,21 @@ class CancellationWindowClosedError(DomainError):
             message="Cannot cancel a booking after the event has started.",
             status_code=400,
         )
+
+
+class SeatSelectionError(DomainError):
+    """Raised when selected seat labels are invalid, duplicated, or mismatched."""
+
+    def __init__(self, message: str = "Invalid seat selection.") -> None:
+        super().__init__(message=message, status_code=400)
+
+
+class SeatAlreadyBookedError(DomainError):
+    """Raised when one or more requested seats are already reserved."""
+
+    def __init__(self, seats: list[str]) -> None:
+        joined = ", ".join(seats)
+        super().__init__(
+            message=f"Seat(s) {joined} already booked. Please choose different seats.",
+            status_code=409,
+        )

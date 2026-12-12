@@ -24,6 +24,7 @@ def book_event_tickets(
         user_id=current_user.id,
         event_id=event_id,
         tickets=payload.tickets,
+        seat_numbers=payload.seat_numbers,
     )
     return BookingResponse.model_validate(booking)
 

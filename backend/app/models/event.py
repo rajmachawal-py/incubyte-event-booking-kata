@@ -35,6 +35,7 @@ class Event(Base):
     __table_args__ = (
         CheckConstraint("ticket_price >= 0", name="ck_events_ticket_price_non_negative"),
         CheckConstraint("seats_available >= 0", name="ck_events_seats_non_negative"),
+        CheckConstraint("total_seats >= 0", name="ck_events_total_seats_non_negative"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -45,3 +46,9 @@ class Event(Base):
     date_time: Mapped[datetime] = mapped_column(UTCDateTime(), index=True, nullable=False)
     ticket_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     seats_available: Mapped[int] = mapped_column(Integer, nullable=False)
+    total_seats: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    def __init__(self, **kwargs) -> None:
+        if kwargs.get("total_seats") is None and "seats_available" in kwargs:
+            kwargs["total_seats"] = kwargs["seats_available"]
+        super().__init__(**kwargs)

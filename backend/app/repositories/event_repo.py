@@ -47,6 +47,7 @@ class EventRepository:
         date_time: datetime,
         ticket_price: Decimal,
         seats_available: int,
+        total_seats: int | None = None,
     ) -> Event:
         """Persist and return a new Event record."""
         event = Event(
@@ -57,6 +58,7 @@ class EventRepository:
             date_time=date_time,
             ticket_price=ticket_price,
             seats_available=seats_available,
+            total_seats=total_seats if total_seats is not None else seats_available,
         )
         self.db.add(event)
         return self.save(event, event_code=event_code)

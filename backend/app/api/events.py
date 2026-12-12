@@ -12,7 +12,12 @@ from app.api.deps import (
 from app.models.user import User
 from app.repositories.event_repo import EventRepository
 from app.schemas.booking import AddSeatsRequest
-from app.schemas.event import EventCreateRequest, EventResponse, EventUpdateRequest
+from app.schemas.event import (
+    EventCreateRequest,
+    EventResponse,
+    EventSeatsResponse,
+    EventUpdateRequest,
+)
 from app.services.booking_service import BookingService
 from app.services.event_service import EventService
 
@@ -74,6 +79,16 @@ def search_events(
         max_price=max_price,
     )
     return [EventResponse.model_validate(event) for event in events]
+
+
+@router.get("/{event_id}/seats", response_model=EventSeatsResponse)
+def get_event_seats(
+    event_id: int,
+    _current_user: User = Depends(get_current_user),
+    booking_service: BookingService = Depends(get_booking_service),
+) -> EventSeatsResponse:
+    """Return seat capacity and reserved seat labels for an event."""
+    return EventSeatsResponse(**booking_service.get_event_seats(event_id))
 
 
 @router.put("/{event_id}", response_model=EventResponse)

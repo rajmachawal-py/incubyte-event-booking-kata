@@ -12,12 +12,14 @@ from app.exceptions import (
     InsufficientSeatsError,
     InvalidTicketCountError,
     PastEventBookingError,
+    SeatAlreadyBookedError,
     UnauthorizedBookingActionError,
 )
 from app.models.booking import Booking, BookingStatus
 from app.models.event import Event
 from app.repositories.booking_repo import BookingRepository
 from app.repositories.event_repo import EventRepository
+from app.services.seat_layout import normalize_and_validate_seat_selection
 
 
 class BookingService:
@@ -55,16 +57,38 @@ class BookingService:
         _ = booking.event
         return booking
 
-    def book_tickets(self, *, user_id: int, event_id: int, tickets: int) -> Booking:
-        """Atomically reserve tickets for an upcoming event and lock price snapshot."""
+    def book_tickets(
+        self,
+        *,
+        user_id: int,
+        event_id: int,
+        tickets: int,
+        seat_numbers: list[str] | None = None,
+    ) -> Booking:
+        """Atomically reserve tickets (and optional seat labels) with price snapshot."""
         self._validate_positive_whole_number(tickets, "tickets")
 
         with atomic_write_transaction(self.db):
             event = self._lock_event_or_raise(event_id)
             if self._has_event_started(event):
                 raise PastEventBookingError()
+
+            normalized_seats: list[str] | None = None
+            if seat_numbers is not None:
+                normalized_seats = normalize_and_validate_seat_selection(
+                    seat_numbers,
+                    tickets=tickets,
+                    total_seats=event.total_seats,
+                )
+
             if tickets > event.seats_available:
                 raise InsufficientSeatsError(event.seats_available)
+
+            if normalized_seats is not None:
+                confirmed_booked = set(self.booking_repo.list_confirmed_booked_seats(event_id))
+                conflicts = [seat for seat in normalized_seats if seat in confirmed_booked]
+                if conflicts:
+                    raise SeatAlreadyBookedError(conflicts)
 
             event.seats_available -= tickets
             total_price = (event.ticket_price * tickets).quantize(Decimal("0.01"))
@@ -73,17 +97,32 @@ class BookingService:
                 event_id=event_id,
                 tickets=tickets,
                 total_price=total_price,
+                booked_seats=normalized_seats,
             )
 
         return self._refresh_booking_with_event(booking)
 
+    def get_event_seats(self, event_id: int) -> dict:
+        """Return capacity metadata and confirmed booked seat labels for an event."""
+        event = self.event_repo.get_by_id(event_id)
+        if event is None:
+            raise EventNotFoundError(event_id)
+        return {
+            "event_id": event.id,
+            "category": event.category,
+            "total_seats": event.total_seats,
+            "seats_available": event.seats_available,
+            "booked_seats": self.booking_repo.list_confirmed_booked_seats(event_id),
+        }
+
     def add_seats(self, *, event_id: int, seats: int) -> Event:
-        """Atomically increase available seats for an event."""
+        """Atomically increase available and total capacity seats for an event."""
         self._validate_positive_whole_number(seats, "seats")
 
         with atomic_write_transaction(self.db):
             event = self._lock_event_or_raise(event_id)
             event.seats_available += seats
+            event.total_seats += seats
 
         self.db.refresh(event)
         return event

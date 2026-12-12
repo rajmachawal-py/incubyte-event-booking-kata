@@ -35,6 +35,7 @@ def _build_demo_events(now: datetime) -> tuple[dict, ...]:
             "date_time": now + timedelta(days=6),
             "ticket_price": Decimal("18.50"),
             "seats_available": 95,
+            "total_seats": 120,
         },
         {
             "event_code": "CONC-2026-02",
@@ -44,6 +45,7 @@ def _build_demo_events(now: datetime) -> tuple[dict, ...]:
             "date_time": now + timedelta(days=10),
             "ticket_price": Decimal("49.99"),
             "seats_available": 120,
+            "total_seats": 150,
         },
         {
             "event_code": "SPRT-2026-03",
@@ -53,6 +55,7 @@ def _build_demo_events(now: datetime) -> tuple[dict, ...]:
             "date_time": now + timedelta(days=5),
             "ticket_price": Decimal("85.00"),
             "seats_available": 2,
+            "total_seats": 120,
         },
         {
             "event_code": "CONF-2026-04",
@@ -62,6 +65,7 @@ def _build_demo_events(now: datetime) -> tuple[dict, ...]:
             "date_time": now + timedelta(days=21),
             "ticket_price": Decimal("149.00"),
             "seats_available": 250,
+            "total_seats": 300,
         },
         {
             "event_code": "THTR-2026-05",
@@ -71,6 +75,7 @@ def _build_demo_events(now: datetime) -> tuple[dict, ...]:
             "date_time": now + timedelta(days=14),
             "ticket_price": Decimal("65.00"),
             "seats_available": 0,
+            "total_seats": 80,
         },
         {
             "event_code": "COMD-2026-00",
@@ -80,6 +85,7 @@ def _build_demo_events(now: datetime) -> tuple[dict, ...]:
             "date_time": now - timedelta(days=4),
             "ticket_price": Decimal("30.00"),
             "seats_available": 40,
+            "total_seats": 100,
         },
     )
 

@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from app.exceptions import DuplicateEventCodeError, EventNotFoundError
+from app.exceptions import DuplicateEventCodeError, EventNotFoundError, SeatSelectionError
 from app.models.event import Event
 from app.repositories.event_repo import EventRepository
 from app.schemas.event import EventCreateRequest, EventUpdateRequest
@@ -51,6 +51,11 @@ class EventService:
             date_time=ensure_utc(payload.date_time),
             ticket_price=payload.ticket_price,
             seats_available=payload.seats_available,
+            total_seats=(
+                payload.total_seats
+                if payload.total_seats is not None
+                else payload.seats_available
+            ),
         )
 
     def list_upcoming_events(self) -> list[Event]:
@@ -94,9 +99,14 @@ class EventService:
                 setattr(event, text_field, value.strip())
         if (dt := updates.get("date_time")) is not None:
             event.date_time = ensure_utc(dt)
-        for direct_field in ("ticket_price", "seats_available"):
+        for direct_field in ("ticket_price", "seats_available", "total_seats"):
             if (value := updates.get(direct_field)) is not None:
                 setattr(event, direct_field, value)
+
+        if updates.get("total_seats") is None:
+            event.total_seats = max(event.total_seats, event.seats_available)
+        elif event.seats_available > event.total_seats:
+            raise SeatSelectionError("seats_available cannot exceed total_seats.")
 
         return self.event_repo.save(event)
 

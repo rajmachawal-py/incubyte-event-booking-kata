@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from enum import Enum
 
-from sqlalchemy import CheckConstraint, Enum as SqlEnum, ForeignKey, Integer, Numeric
+from sqlalchemy import JSON, CheckConstraint, Enum as SqlEnum, ForeignKey, Integer, Numeric
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -53,6 +53,8 @@ class Booking(Base):
         default=BookingStatus.CONFIRMED,
         nullable=False,
     )
+
+    booked_seats: Mapped[list[str] | None] = mapped_column(JSON, nullable=True, default=None)
 
     user = relationship("User")
     event = relationship("Event")
