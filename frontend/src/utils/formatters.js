@@ -20,3 +20,8 @@ export function formatDateTime(isoString) {
     timeStyle: "short",
   }).format(date);
 }
+
+export function isEventUpcoming(isoString) {
+  const timestamp = new Date(isoString).getTime();
+  return Number.isFinite(timestamp) && timestamp > Date.now();
+}

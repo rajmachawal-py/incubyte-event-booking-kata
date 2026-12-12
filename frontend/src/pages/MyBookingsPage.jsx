@@ -4,14 +4,10 @@ import { Link } from "react-router-dom";
 
 import { apiRequest } from "../api/client";
 import { FormAlert } from "../components/FormAlert";
-import { formatDateTime, formatPrice } from "../utils/formatters";
+import { formatDateTime, formatPrice, isEventUpcoming } from "../utils/formatters";
 
 function isCancellable(booking) {
-  if (booking.status !== "confirmed") {
-    return false;
-  }
-  const eventTimestamp = new Date(booking.event?.date_time).getTime();
-  return Number.isFinite(eventTimestamp) && eventTimestamp > Date.now();
+  return booking.status === "confirmed" && isEventUpcoming(booking.event?.date_time);
 }
 
 export function MyBookingsPage() {

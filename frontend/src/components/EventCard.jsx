@@ -1,10 +1,9 @@
 import { AlertTriangle, Calendar, MapPin, Tag, Ticket, Users } from "lucide-react";
 
-import { CATEGORY_STYLES, formatDateTime, formatPrice } from "../utils/formatters";
+import { CATEGORY_STYLES, formatDateTime, formatPrice, isEventUpcoming } from "../utils/formatters";
 
 export function EventCard({ event, onBook }) {
-  const eventTimestamp = new Date(event.date_time).getTime();
-  const hasStarted = Number.isFinite(eventTimestamp) && eventTimestamp <= Date.now();
+  const hasStarted = !isEventUpcoming(event.date_time);
   const isSoldOut = event.seats_available === 0;
   const isLowSeats = !hasStarted && event.seats_available >= 1 && event.seats_available <= 5;
   const isDisabled = hasStarted || isSoldOut;
