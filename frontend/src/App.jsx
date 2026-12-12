@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { Navbar } from "./components/Navbar";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AdminDashboard } from "./pages/AdminDashboard";
 import { EventsDashboard } from "./pages/EventsDashboard";
 import { LoginPage } from "./pages/LoginPage";
 import { MyBookingsPage } from "./pages/MyBookingsPage";
@@ -16,14 +17,6 @@ function ProtectedRoute({ children, adminOnly = false }) {
     return <Navigate to="/events" replace />;
   }
   return children;
-}
-
-function PlaceholderPage({ title }) {
-  return (
-    <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <h1 className="text-2xl font-bold text-ink">{title}</h1>
-    </main>
-  );
 }
 
 export function App() {
@@ -55,7 +48,7 @@ export function App() {
               path="/admin"
               element={
                 <ProtectedRoute adminOnly>
-                  <PlaceholderPage title="Admin Panel" />
+                  <AdminDashboard />
                 </ProtectedRoute>
               }
             />
