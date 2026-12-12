@@ -412,9 +412,114 @@ class TestDemoSeedAndCors:
         now = datetime.now(timezone.utc)
         assert any(e.date_time <= now for e in events)
         upcoming = [e for e in events if e.date_time > now]
-        assert any(e.seats_available == 2 for e in upcoming)
-        assert any(e.seats_available == 0 for e in upcoming)
-        assert any(e.seats_available > 2 for e in upcoming)
+        assert any(e.seats_available == 2 and e.total_seats == 120 for e in upcoming)
+        assert any(e.seats_available == 0 and e.total_seats == 80 for e in upcoming)
+        assert any(
+            e.category == "Movies" and e.seats_available == 95 and e.total_seats == 120
+            for e in upcoming
+        )
+        assert all(e.total_seats >= e.seats_available for e in events)
+
+
+class TestMovieSeatSelection:
+    def _create_movie_event(self, client, admin_headers, *, total_seats: int = 20):
+        resp = client.post(
+            "/api/events",
+            json={
+                "event_code": f"MOV-{total_seats}",
+                "name": "Dune IMAX",
+                "venue": "Grand Screen 1",
+                "category": "Movies",
+                "date_time": (datetime.now(timezone.utc) + timedelta(days=5)).isoformat(),
+                "ticket_price": 20.00,
+                "seats_available": total_seats,
+                "total_seats": total_seats,
+            },
+            headers=admin_headers,
+        )
+        assert resp.status_code == 201
+        return resp.json()
+
+    def test_movie_seat_booking_conflict_and_cancellation_release(self, client):
+        admin_headers, _ = _auth_headers(client, email="admin_mov@example.com", role="admin")
+        user1_headers, _ = _auth_headers(client, email="u1_mov@example.com", role="user")
+        user2_headers, _ = _auth_headers(client, email="u2_mov@example.com", role="user")
+
+        movie = self._create_movie_event(client, admin_headers, total_seats=20)
+
+        # Book specific seats A1, A2
+        book_resp = client.post(
+            f"/api/events/{movie['id']}/book",
+            json={"tickets": 2, "seat_numbers": ["a1", "A2"]},
+            headers=user1_headers,
+        )
+        assert book_resp.status_code == 201
+        booking = book_resp.json()
+        assert booking["booked_seats"] == ["A1", "A2"]
+        assert booking["event"]["seats_available"] == 18
+        assert booking["event"]["total_seats"] == 20
+
+        # GET /seats lists A1, A2 as booked
+        seats_resp = client.get(f"/api/events/{movie['id']}/seats", headers=user2_headers)
+        assert seats_resp.status_code == 200
+        assert seats_resp.json()["booked_seats"] == ["A1", "A2"]
+
+        # Overlapping seat request is rejected with 409 and seats remain 18
+        conflict_resp = client.post(
+            f"/api/events/{movie['id']}/book",
+            json={"tickets": 2, "seat_numbers": ["A2", "A3"]},
+            headers=user2_headers,
+        )
+        assert conflict_resp.status_code == 409
+        assert client.get(f"/api/events/{movie['id']}/seats", headers=user2_headers).json()["seats_available"] == 18
+
+        # Cancel booking -> releases A1, A2 and restores seats_available to 20
+        cancel_resp = client.post(
+            f"/api/bookings/{booking['id']}/cancel",
+            headers=user1_headers,
+        )
+        assert cancel_resp.status_code == 200
+        assert cancel_resp.json()["event"]["seats_available"] == 20
+
+        seats_after_cancel = client.get(f"/api/events/{movie['id']}/seats", headers=user2_headers).json()
+        assert seats_after_cancel["booked_seats"] == []
+        assert seats_after_cancel["seats_available"] == 20
+
+        # Another user can now book A1 and A2
+        rebook_resp = client.post(
+            f"/api/events/{movie['id']}/book",
+            json={"tickets": 2, "seat_numbers": ["A1", "A2"]},
+            headers=user2_headers,
+        )
+        assert rebook_resp.status_code == 201
+        assert rebook_resp.json()["booked_seats"] == ["A1", "A2"]
+
+        # GET /bookings/me includes booked_seats
+        me_resp = client.get("/api/bookings/me", headers=user2_headers)
+        assert me_resp.status_code == 200
+        assert me_resp.json()[0]["booked_seats"] == ["A1", "A2"]
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            {"tickets": 2, "seat_numbers": ["A1"]},
+            {"tickets": 2, "seat_numbers": ["A1", "A1"]},
+            {"tickets": 1, "seat_numbers": ["Z99"]},
+            {"tickets": 1, "seat_numbers": []},
+        ],
+    )
+    def test_movie_seat_booking_rejects_invalid_seat_selections(self, client, payload):
+        admin_headers, _ = _auth_headers(client, email="admin_invs@example.com", role="admin")
+        user_headers, _ = _auth_headers(client, email="user_invs@example.com", role="user")
+        movie = self._create_movie_event(client, admin_headers, total_seats=20)
+
+        resp = client.post(
+            f"/api/events/{movie['id']}/book",
+            json=payload,
+            headers=user_headers,
+        )
+        assert resp.status_code == 400
+        assert client.get(f"/api/events/{movie['id']}/seats", headers=user_headers).json()["seats_available"] == 20
 
     def test_cors_allows_react_frontend_origin(self, client):
         response = client.options(

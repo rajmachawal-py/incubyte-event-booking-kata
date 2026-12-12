@@ -526,3 +526,90 @@ class TestEventAuditAndCategories:
         results = search_resp.json()
         assert len(results) == 1
         assert results[0]["category"] == stored_category
+
+    def test_total_seats_defaults_explicit_capacity_and_seats_endpoint(self, client):
+        admin_headers = _auth_headers(client, email="admin_cap@events.com", role="admin")
+        user_headers = _auth_headers(client, email="user_cap@events.com", role="user")
+
+        # Omitting total_seats defaults total_seats to seats_available
+        default_resp = client.post(
+            "/api/events",
+            json={
+                "event_code": "CAP-DEFAULT",
+                "name": "Concert Default Capacity",
+                "venue": "Main Hall",
+                "category": "Concert",
+                "date_time": _future_iso(days=5),
+                "ticket_price": 45.00,
+                "seats_available": 60,
+            },
+            headers=admin_headers,
+        )
+        assert default_resp.status_code == 201
+        default_event = default_resp.json()
+        assert default_event["seats_available"] == 60
+        assert default_event["total_seats"] == 60
+
+        # Explicit total_seats > seats_available is preserved
+        movie_resp = client.post(
+            "/api/events",
+            json={
+                "event_code": "CAP-MOVIE",
+                "name": "Sci-Fi Feature",
+                "venue": "IMAX Dome",
+                "category": "Movies",
+                "date_time": _future_iso(days=6),
+                "ticket_price": 18.00,
+                "seats_available": 18,
+                "total_seats": 20,
+            },
+            headers=admin_headers,
+        )
+        assert movie_resp.status_code == 201
+        movie_event = movie_resp.json()
+        assert movie_event["seats_available"] == 18
+        assert movie_event["total_seats"] == 20
+
+        # Reject seats_available > total_seats
+        invalid_resp = client.post(
+            "/api/events",
+            json={
+                "event_code": "CAP-INVALID",
+                "name": "Bad Capacity",
+                "venue": "Hall B",
+                "category": "Movies",
+                "date_time": _future_iso(days=6),
+                "ticket_price": 18.00,
+                "seats_available": 30,
+                "total_seats": 20,
+            },
+            headers=admin_headers,
+        )
+        assert invalid_resp.status_code in (400, 422)
+
+        # Adding seats increments both seats_available and total_seats
+        add_resp = client.post(
+            f"/api/events/{movie_event['id']}/add-seats",
+            json={"seats": 5},
+            headers=admin_headers,
+        )
+        assert add_resp.status_code == 200
+        assert add_resp.json()["seats_available"] == 23
+        assert add_resp.json()["total_seats"] == 25
+
+        # Seat map endpoint requires auth, 404s on missing, and returns capacity metadata
+        assert client.get(f"/api/events/{movie_event['id']}/seats").status_code == 401
+        assert client.get("/api/events/99999/seats", headers=user_headers).status_code == 404
+
+        seats_resp = client.get(
+            f"/api/events/{movie_event['id']}/seats",
+            headers=user_headers,
+        )
+        assert seats_resp.status_code == 200
+        assert seats_resp.json() == {
+            "event_id": movie_event["id"],
+            "category": "Movies",
+            "total_seats": 25,
+            "seats_available": 23,
+            "booked_seats": [],
+        }

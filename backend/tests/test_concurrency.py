@@ -243,3 +243,65 @@ class TestBookingConcurrency:
             event_id=event_id,
             initial_seats=3,
         )
+
+    def test_concurrent_same_seat_selection_allows_strictly_one_winner(
+        self, db_engine, monkeypatch
+    ):
+        SessionFactory = sessionmaker(autocommit=False, autoflush=False, bind=db_engine)
+        db = SessionFactory()
+        try:
+            movie = Event(
+                event_code="MOV-CONC-01",
+                name="Concurrent IMAX Screening",
+                venue="Cinema 1",
+                category="Movies",
+                date_time=datetime.now(timezone.utc) + timedelta(days=5),
+                ticket_price=Decimal("20.00"),
+                seats_available=20,
+                total_seats=20,
+            )
+            db.add(movie)
+            users = []
+            for idx in range(6):
+                user = User(
+                    name=f"Movie User {idx}",
+                    email=f"mov_conc_{idx}@example.com",
+                    password_hash=hash_password("Password123!"),
+                    role=UserRole.USER,
+                )
+                db.add(user)
+                users.append(user)
+            db.commit()
+            db.refresh(movie)
+            tokens = []
+            for u in users:
+                db.refresh(u)
+                tokens.append(create_access_token(u))
+            event_id = movie.id
+        finally:
+            db.close()
+
+        with _isolated_app_db(db_engine, SessionFactory, monkeypatch):
+            barrier = threading.Barrier(len(tokens))
+
+            def attempt_seat_booking(token: str) -> int:
+                with TestClient(app) as client:
+                    barrier.wait(timeout=10)
+                    return client.post(
+                        f"/api/events/{event_id}/book",
+                        json={"tickets": 2, "seat_numbers": ["A1", "A2"]},
+                        headers={"Authorization": f"Bearer {token}"},
+                    ).status_code
+
+            with ThreadPoolExecutor(max_workers=len(tokens)) as pool:
+                statuses = list(pool.map(attempt_seat_booking, tokens))
+
+        assert statuses.count(201) == 1
+        assert statuses.count(409) == 5
+        _assert_seat_invariant(
+            SessionFactory,
+            event_id=event_id,
+            initial_seats=20,
+            expected_seats_remaining=18,
+            expected_confirmed_count=1,
+        )
