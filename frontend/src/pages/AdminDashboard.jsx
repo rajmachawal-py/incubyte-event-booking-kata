@@ -12,10 +12,10 @@ import { useCallback, useEffect, useState } from "react";
 
 import { apiRequest } from "../api/client";
 import { AdminEventModal } from "../components/AdminEventModal";
+import { CategoryBadge } from "../components/CategoryBadge";
 import { FormAlert } from "../components/FormAlert";
 import { Modal } from "../components/Modal";
 import {
-  CATEGORY_STYLES,
   formatDateTime,
   formatPrice,
   isEventUpcoming,
@@ -201,9 +201,6 @@ export function AdminDashboard() {
                 </tr>
               ) : (
                 events.map((event) => {
-                  const categoryClass =
-                    CATEGORY_STYLES[event.category?.toLowerCase()] ||
-                    "bg-gray-100 text-gray-800 border-gray-200";
                   const upcoming = isEventUpcoming(event.date_time);
 
                   return (
@@ -216,11 +213,7 @@ export function AdminDashboard() {
                         <div className="text-xs text-muted">{event.venue}</div>
                       </td>
                       <td className="px-5 py-4">
-                        <span
-                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${categoryClass}`}
-                        >
-                          {event.category}
-                        </span>
+                        <CategoryBadge category={event.category} />
                       </td>
                       <td className="px-5 py-4">
                         <div className="text-ink">{formatDateTime(event.date_time)}</div>

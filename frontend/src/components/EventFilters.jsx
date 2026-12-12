@@ -1,5 +1,7 @@
 import { RotateCcw, Search } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+import { EVENT_CATEGORIES } from "../utils/formatters";
 
 const INITIAL_FILTERS = {
   name: "",
@@ -11,10 +13,14 @@ const INITIAL_FILTERS = {
   max_price: "",
 };
 
-const CATEGORIES = ["concert", "conference", "sports", "theatre"];
-
-export function EventFilters({ onSearch, onReset }) {
+export function EventFilters({ selectedCategory, onSearch, onReset }) {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
+
+  useEffect(() => {
+    if (selectedCategory !== undefined) {
+      setFilters((prev) => ({ ...prev, category: selectedCategory }));
+    }
+  }, [selectedCategory]);
 
   const handleChange = (field) => (event) => {
     setFilters((prev) => ({ ...prev, [field]: event.target.value }));
@@ -78,10 +84,10 @@ export function EventFilters({ onSearch, onReset }) {
             id="filter-category"
             value={filters.category}
             onChange={handleChange("category")}
-            className="input-field capitalize"
+            className="input-field"
           >
             <option value="">All Categories</option>
-            {CATEGORIES.map((category) => (
+            {EVENT_CATEGORIES.map((category) => (
               <option key={category} value={category}>
                 {category}
               </option>

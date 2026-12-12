@@ -174,7 +174,7 @@ describe("EventsDashboard", () => {
     await user.click(moviesPill);
     expect(await screen.findByText("Interstellar IMAX 70mm Special")).toBeInTheDocument();
     expect(moviesPill).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByLabelText(/category/i)).toHaveValue("Movies");
+    expect(screen.getByRole("combobox", { name: /^category$/i })).toHaveValue("Movies");
 
     await waitFor(() => {
       const searchUrl = fetchMock.mock.calls[1][0];

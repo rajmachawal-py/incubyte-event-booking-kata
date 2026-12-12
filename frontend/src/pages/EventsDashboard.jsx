@@ -1,11 +1,13 @@
-import { CalendarSearch } from "lucide-react";
+import { CalendarSearch, LayoutGrid } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { apiRequest } from "../api/client";
 import { BookingModal } from "../components/BookingModal";
+import { CategoryIcon } from "../components/CategoryBadge";
 import { EventCard } from "../components/EventCard";
 import { EventFilters } from "../components/EventFilters";
 import { FormAlert } from "../components/FormAlert";
+import { EVENT_CATEGORIES } from "../utils/formatters";
 
 function buildSearchParams(filters) {
   const params = new URLSearchParams();
@@ -27,6 +29,7 @@ export function EventsDashboard({ onSelectEvent }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [activeFilters, setActiveFilters] = useState({});
 
   const fetchEvents = useCallback(async (endpoint, fallbackError) => {
     setLoading(true);
@@ -50,7 +53,8 @@ export function EventsDashboard({ onSelectEvent }) {
     loadUpcomingEvents();
   }, [loadUpcomingEvents]);
 
-  const handleSearch = async (filters) => {
+  const runFilteredSearch = async (filters) => {
+    setActiveFilters(filters);
     const params = buildSearchParams(filters);
     if (params.toString() === "") {
       await loadUpcomingEvents();
@@ -60,6 +64,21 @@ export function EventsDashboard({ onSelectEvent }) {
       `/api/events/search?${params.toString()}`,
       "Search failed. Please refine your filters."
     );
+  };
+
+  const handleReset = async () => {
+    setActiveFilters({});
+    await loadUpcomingEvents();
+  };
+
+  const handleCategoryPillClick = async (category) => {
+    const nextFilters = { ...activeFilters };
+    if (category) {
+      nextFilters.category = category;
+    } else {
+      delete nextFilters.category;
+    }
+    await runFilteredSearch(nextFilters);
   };
 
   const handleBookClick = (event) => {
@@ -74,6 +93,8 @@ export function EventsDashboard({ onSelectEvent }) {
     );
   };
 
+  const activeCategory = activeFilters.category || "";
+
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -82,7 +103,7 @@ export function EventsDashboard({ onSelectEvent }) {
             Upcoming Events
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Browse live concerts, conferences, sports, and theatre experiences.
+            Browse movies, concerts, sports, conferences, theatre, and comedy shows.
           </p>
         </div>
         {!loading && !error && (
@@ -92,7 +113,51 @@ export function EventsDashboard({ onSelectEvent }) {
         )}
       </div>
 
-      <EventFilters onSearch={handleSearch} onReset={loadUpcomingEvents} />
+      <div
+        role="group"
+        aria-label="Quick category filter"
+        className="flex flex-wrap items-center gap-2"
+      >
+        <button
+          type="button"
+          aria-pressed={activeCategory === ""}
+          onClick={() => handleCategoryPillClick("")}
+          className={
+            activeCategory === ""
+              ? "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors duration-150"
+              : "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-gray-100"
+          }
+        >
+          <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+          <span>All</span>
+        </button>
+
+        {EVENT_CATEGORIES.map((category) => {
+          const isSelected = activeCategory === category;
+          return (
+            <button
+              key={category}
+              type="button"
+              aria-pressed={isSelected}
+              onClick={() => handleCategoryPillClick(category)}
+              className={
+                isSelected
+                  ? "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors duration-150"
+                  : "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-gray-100"
+              }
+            >
+              <CategoryIcon category={category} className="h-4 w-4" />
+              <span>{category}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <EventFilters
+        selectedCategory={activeCategory}
+        onSearch={runFilteredSearch}
+        onReset={handleReset}
+      />
 
       <FormAlert message={error} />
 

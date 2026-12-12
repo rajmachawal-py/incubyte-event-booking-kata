@@ -1,6 +1,7 @@
 import { AlertTriangle, Calendar, MapPin, Tag, Ticket, Users } from "lucide-react";
 
-import { CATEGORY_STYLES, formatDateTime, formatPrice, isEventUpcoming } from "../utils/formatters";
+import { formatDateTime, formatPrice, isEventUpcoming } from "../utils/formatters";
+import { CategoryBadge } from "./CategoryBadge";
 
 export function EventCard({ event, onBook }) {
   const hasStarted = !isEventUpcoming(event.date_time);
@@ -15,10 +16,6 @@ export function EventCard({ event, onBook }) {
     buttonLabel = "Sold Out";
   }
 
-  const categoryClass =
-    CATEGORY_STYLES[event.category?.toLowerCase()] ||
-    "bg-gray-100 text-gray-800 border-gray-200";
-
   return (
     <article className="flex flex-col justify-between rounded-2xl border border-gray-200 bg-surface p-6 shadow-sm transition-shadow duration-150 hover:shadow-md">
       <div>
@@ -27,11 +24,7 @@ export function EventCard({ event, onBook }) {
             <Tag className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
             <span>{event.event_code}</span>
           </span>
-          <span
-            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${categoryClass}`}
-          >
-            {event.category}
-          </span>
+          <CategoryBadge category={event.category} />
         </div>
 
         <h2 className="text-lg font-bold tracking-tight text-ink">{event.name}</h2>

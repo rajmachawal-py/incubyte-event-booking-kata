@@ -2,10 +2,9 @@ import { CalendarPlus, Save } from "lucide-react";
 import { useState } from "react";
 
 import { apiRequest } from "../api/client";
+import { EVENT_CATEGORIES, normalizeCategory } from "../utils/formatters";
 import { FormAlert } from "./FormAlert";
 import { Modal } from "./Modal";
-
-const CATEGORIES = ["concert", "conference", "sports", "theatre"];
 
 function toLocalDateTimeInput(isoString) {
   if (!isoString) return "";
@@ -21,7 +20,9 @@ export function AdminEventModal({ event, onClose, onSaved }) {
   const [eventCode, setEventCode] = useState(event?.event_code ?? "");
   const [name, setName] = useState(event?.name ?? "");
   const [venue, setVenue] = useState(event?.venue ?? "");
-  const [category, setCategory] = useState(event?.category ?? "concert");
+  const [category, setCategory] = useState(() =>
+    normalizeCategory(event?.category, "Concert")
+  );
   const [dateTime, setDateTime] = useState(() =>
     toLocalDateTimeInput(event?.date_time)
   );
@@ -37,6 +38,13 @@ export function AdminEventModal({ event, onClose, onSaved }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+
+    const parsedDate = new Date(dateTime);
+    if (!dateTime || Number.isNaN(parsedDate.getTime())) {
+      setError("Please select a valid event date and time.");
+      return;
+    }
+
     setSubmitting(true);
 
     const payload = {
@@ -44,7 +52,7 @@ export function AdminEventModal({ event, onClose, onSaved }) {
       name: name.trim(),
       venue: venue.trim(),
       category,
-      date_time: new Date(dateTime).toISOString(),
+      date_time: parsedDate.toISOString(),
       ticket_price: Number(ticketPrice),
       seats_available: Number(seatsAvailable),
     };
@@ -106,9 +114,9 @@ export function AdminEventModal({ event, onClose, onSaved }) {
               id="admin-event-category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="input-field capitalize"
+              className="input-field"
             >
-              {CATEGORIES.map((item) => (
+              {EVENT_CATEGORIES.map((item) => (
                 <option key={item} value={item}>
                   {item}
                 </option>
