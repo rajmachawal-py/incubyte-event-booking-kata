@@ -21,6 +21,8 @@ htmlcov/
 .env.*
 !.env.example
 !backend/.env.example
+*.pem
+*.key
 
 # === Local Persistent Databases (SQLite) ===
 *.db
@@ -29,18 +31,27 @@ htmlcov/
 *.db-journal
 *.db-wal
 *.db-shm
+backend/data/
 
 # === Frontend (Node / Vite / React / Vitest) ===
 node_modules/
 frontend/dist/
 frontend/dist-ssr/
 frontend/coverage/
+frontend/.vite/
+.vite/
+.eslintcache
 .vitest/
+*.tsbuildinfo
 *.local
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+
+# === Browser / E2E Artifacts ===
+playwright-report/
+test-results/
 
 # === Logs & Temporary Files ===
 *.log
