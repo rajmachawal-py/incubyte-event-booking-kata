@@ -174,7 +174,6 @@ describe("EventsDashboard", () => {
     await user.click(moviesPill);
     expect(await screen.findByText("Interstellar IMAX 70mm Special")).toBeInTheDocument();
     expect(moviesPill).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("combobox", { name: /^category$/i })).toHaveValue("Movies");
 
     await waitFor(() => {
       const searchUrl = fetchMock.mock.calls[1][0];
@@ -188,6 +187,89 @@ describe("EventsDashboard", () => {
       "http://localhost:8000/api/events",
       expect.any(Object)
     );
+  });
+
+  it("keeps detailed filters collapsed by default, shows active count badge, and resets cleanly", async () => {
+    localStorage.setItem("auth_token", "user-jwt");
+    localStorage.setItem(
+      "auth_user",
+      JSON.stringify({ id: 2, name: "Demo User", email: "user@incubyte.co", role: "user" })
+    );
+    const user = userEvent.setup();
+
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([baseEvent]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([baseEvent]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([baseEvent]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+
+    render(
+      <MemoryRouter future={ROUTER_FUTURE}>
+        <AuthProvider>
+          <EventsDashboard />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Indie Synthwave Night")).toBeInTheDocument();
+
+    // Detailed filter inputs are collapsed by default
+    const filtersToggle = screen.getByRole("button", { name: /^filters$/i });
+    expect(filtersToggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByLabelText(/event name/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/min price/i)).not.toBeInTheDocument();
+
+    // Expand filter panel
+    await user.click(filtersToggle);
+    expect(filtersToggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText(/event name/i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/event name/i), "Synthwave");
+    await user.type(screen.getByLabelText(/min price/i), "20");
+    await user.click(screen.getByRole("button", { name: /apply filters/i }));
+
+    await waitFor(() => {
+      const searchUrl = fetchMock.mock.calls[1][0];
+      expect(searchUrl).toContain("http://localhost:8000/api/events/search?");
+      expect(searchUrl).toContain("name=Synthwave");
+      expect(searchUrl).toContain("min_price=20");
+    });
+
+    // Panel collapses after applying and toggle displays active count badge
+    expect(screen.queryByLabelText(/event name/i)).not.toBeInTheDocument();
+    const activeToggle = screen.getByRole("button", { name: /filters \(2\)/i });
+    expect(activeToggle).toHaveAttribute("aria-expanded", "false");
+
+    // Reopen and reset filters
+    await user.click(activeToggle);
+    expect(screen.getByLabelText(/event name/i)).toHaveValue("Synthwave");
+    expect(screen.getByLabelText(/min price/i)).toHaveValue(20);
+
+    await user.click(screen.getByRole("button", { name: /reset filters/i }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        3,
+        "http://localhost:8000/api/events",
+        expect.any(Object)
+      );
+    });
+    expect(screen.queryByLabelText(/event name/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^filters$/i })).toBeInTheDocument();
   });
 
   it("shows empty and error states gracefully", async () => {
