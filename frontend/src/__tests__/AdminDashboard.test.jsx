@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../context/AuthContext";
 import { AdminDashboard } from "../pages/AdminDashboard";
 
+const ROUTER_FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true };
 const FUTURE_DATE = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 const PAST_DATE = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -25,17 +26,17 @@ const adminEvents = [
     event_code: "THTR-2026-04",
     name: "The Midnight Playwright",
     venue: "Royal Grand Theatre",
-    category: "theatre",
+    category: "Theatre",
     date_time: FUTURE_DATE,
     ticket_price: "65.00",
     seats_available: 0,
   },
   {
     id: 3,
-    event_code: "THTR-2026-00",
-    name: "Winter Classical Gala",
+    event_code: "COMD-2026-00",
+    name: "Winter Comedy Gala",
     venue: "Heritage Opera House",
-    category: "theatre",
+    category: "Comedy",
     date_time: PAST_DATE,
     ticket_price: "55.00",
     seats_available: 25,
@@ -100,7 +101,7 @@ describe("AdminDashboard", () => {
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
 
     render(
-      <MemoryRouter>
+      <MemoryRouter future={ROUTER_FUTURE}>
         <AuthProvider>
           <AdminDashboard />
         </AuthProvider>
@@ -118,10 +119,15 @@ describe("AdminDashboard", () => {
     // Create new event
     await user.click(screen.getByRole("button", { name: /\+ add event/i }));
     const dialog = screen.getByRole("dialog");
+    const categorySelect = within(dialog).getByLabelText(/category/i);
+    expect(
+      Array.from(categorySelect.options).map((opt) => opt.text)
+    ).toEqual(["Movies", "Concert", "Sports", "Conference", "Theatre", "Comedy"]);
+
     await user.type(within(dialog).getByLabelText(/event code/i), "CONF-2026-09");
     await user.type(within(dialog).getByLabelText(/event name/i), "Cloud Native Day");
     await user.type(within(dialog).getByLabelText(/venue/i), "Tech Center");
-    await user.selectOptions(within(dialog).getByLabelText(/category/i), "conference");
+    await user.selectOptions(categorySelect, "Conference");
     await user.type(within(dialog).getByLabelText(/date & time/i), "2027-01-15T18:00");
     await user.type(within(dialog).getByLabelText(/ticket price/i), "120");
     await user.type(within(dialog).getByLabelText(/seats available/i), "80");
@@ -172,7 +178,7 @@ describe("AdminDashboard", () => {
     expect(within(screen.getByTestId("kpi-sold-out")).getByText("0")).toBeInTheDocument();
 
     // Delete past event
-    const pastRow = screen.getByText("Winter Classical Gala").closest("tr");
+    const pastRow = screen.getByText("Winter Comedy Gala").closest("tr");
     await user.click(within(pastRow).getByRole("button", { name: /delete/i }));
     const confirmDeleteBtn = await screen.findByRole("button", { name: /confirm delete/i });
     await user.click(confirmDeleteBtn);
@@ -184,10 +190,10 @@ describe("AdminDashboard", () => {
         expect.objectContaining({ method: "DELETE" })
       );
     });
-    expect(screen.queryByText("Winter Classical Gala")).not.toBeInTheDocument();
+    expect(screen.queryByText("Winter Comedy Gala")).not.toBeInTheDocument();
   });
 
-  it("displays 409 conflict error inside AdminEventModal on duplicate event_code", async () => {
+  it("normalizes legacy lowercase category when editing and displays 409 conflict error", async () => {
     setupAdminSession();
     const user = userEvent.setup();
 
@@ -206,7 +212,7 @@ describe("AdminDashboard", () => {
       );
 
     render(
-      <MemoryRouter>
+      <MemoryRouter future={ROUTER_FUTURE}>
         <AuthProvider>
           <AdminDashboard />
         </AuthProvider>
@@ -215,12 +221,19 @@ describe("AdminDashboard", () => {
 
     expect(await screen.findByText("Indie Synthwave Night")).toBeInTheDocument();
 
+    // Edit legacy lowercase "concert" event -> must pre-select "Concert"
+    const legacyRow = screen.getByText("Indie Synthwave Night").closest("tr");
+    await user.click(within(legacyRow).getByRole("button", { name: /edit/i }));
+    const editDialog = screen.getByRole("dialog");
+    expect(within(editDialog).getByLabelText(/category/i)).toHaveValue("Concert");
+    await user.click(within(editDialog).getByRole("button", { name: /cancel/i }));
+
     await user.click(screen.getByRole("button", { name: /\+ add event/i }));
     const dialog = screen.getByRole("dialog");
     await user.type(within(dialog).getByLabelText(/event code/i), "CONC-2026-01");
     await user.type(within(dialog).getByLabelText(/event name/i), "Duplicate Show");
     await user.type(within(dialog).getByLabelText(/venue/i), "Arena");
-    await user.selectOptions(within(dialog).getByLabelText(/category/i), "concert");
+    await user.selectOptions(within(dialog).getByLabelText(/category/i), "Concert");
     await user.type(within(dialog).getByLabelText(/date & time/i), "2027-02-01T19:00");
     await user.type(within(dialog).getByLabelText(/ticket price/i), "40");
     await user.type(within(dialog).getByLabelText(/seats available/i), "50");

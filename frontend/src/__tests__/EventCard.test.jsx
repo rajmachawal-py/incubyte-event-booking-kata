@@ -8,15 +8,16 @@ import { EventFilters } from "../components/EventFilters";
 import { AuthProvider } from "../context/AuthContext";
 import { EventsDashboard } from "../pages/EventsDashboard";
 
+const ROUTER_FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true };
 const FUTURE_DATE = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 const PAST_DATE = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
 const baseEvent = {
   id: 1,
-  event_code: "CONC-2026-01",
+  event_code: "CONC-2026-02",
   name: "Indie Synthwave Night",
   venue: "Skyline Amphitheatre",
-  category: "concert",
+  category: "Concert",
   date_time: FUTURE_DATE,
   ticket_price: "49.99",
   seats_available: 120,
@@ -30,10 +31,10 @@ describe("EventCard", () => {
 
     render(<EventCard event={lowSeatEvent} onBook={onBook} />);
 
-    expect(screen.getByText("CONC-2026-01")).toBeInTheDocument();
+    expect(screen.getByText("CONC-2026-02")).toBeInTheDocument();
     expect(screen.getByText("Indie Synthwave Night")).toBeInTheDocument();
     expect(screen.getByText("Skyline Amphitheatre")).toBeInTheDocument();
-    expect(screen.getByText(/concert/i)).toBeInTheDocument();
+    expect(screen.getByText("Concert")).toBeInTheDocument();
     expect(screen.getByText(/49\.99/)).toBeInTheDocument();
     expect(screen.getByText(/only 2 left/i)).toBeInTheDocument();
 
@@ -65,16 +66,29 @@ describe("EventCard", () => {
 });
 
 describe("EventFilters", () => {
-  it("submits expected query parameters and resets filters cleanly", async () => {
+  it("submits expected query parameters for standardized categories and resets filters cleanly", async () => {
     const user = userEvent.setup();
     const onSearch = vi.fn();
     const onReset = vi.fn();
 
     render(<EventFilters onSearch={onSearch} onReset={onReset} />);
 
+    const categorySelect = screen.getByLabelText(/category/i);
+    expect(
+      Array.from(categorySelect.options).map((opt) => opt.text)
+    ).toEqual([
+      "All Categories",
+      "Movies",
+      "Concert",
+      "Sports",
+      "Conference",
+      "Theatre",
+      "Comedy",
+    ]);
+
     await user.type(screen.getByLabelText(/event name/i), "Synthwave");
     await user.type(screen.getByLabelText(/venue/i), "Skyline");
-    await user.selectOptions(screen.getByLabelText(/category/i), "concert");
+    await user.selectOptions(categorySelect, "Concert");
     await user.type(screen.getByLabelText(/min price/i), "20");
     await user.type(screen.getByLabelText(/max price/i), "100");
     await user.type(screen.getByLabelText(/start date/i), "2026-12-01");
@@ -85,7 +99,7 @@ describe("EventFilters", () => {
     expect(onSearch).toHaveBeenCalledWith({
       name: "Synthwave",
       venue: "Skyline",
-      category: "concert",
+      category: "Concert",
       min_price: "20",
       max_price: "100",
       start_date: "2026-12-01",
@@ -94,19 +108,27 @@ describe("EventFilters", () => {
 
     await user.click(screen.getByRole("button", { name: /reset filters/i }));
     expect(screen.getByLabelText(/event name/i)).toHaveValue("");
-    expect(screen.getByLabelText(/category/i)).toHaveValue("");
+    expect(categorySelect).toHaveValue("");
     expect(onReset).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("EventsDashboard", () => {
-  it("loads upcoming events on mount and queries /api/events/search with filter params", async () => {
+  it("loads upcoming events, supports quick category pills, and queries /api/events/search", async () => {
     localStorage.setItem("auth_token", "user-jwt");
     localStorage.setItem(
       "auth_user",
       JSON.stringify({ id: 2, name: "Demo User", email: "user@incubyte.co", role: "user" })
     );
     const user = userEvent.setup();
+
+    const movieEvent = {
+      ...baseEvent,
+      id: 2,
+      event_code: "MOVI-2026-01",
+      name: "Interstellar IMAX 70mm Special",
+      category: "Movies",
+    };
 
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
@@ -117,25 +139,20 @@ describe("EventsDashboard", () => {
         })
       )
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify([
-            {
-              ...baseEvent,
-              id: 2,
-              event_code: "CONF-2026-02",
-              name: "Craftsmanship & TDD Summit",
-              category: "conference",
-            },
-          ]),
-          {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          }
-        )
+        new Response(JSON.stringify([movieEvent]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([baseEvent]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
       );
 
     render(
-      <MemoryRouter>
+      <MemoryRouter future={ROUTER_FUTURE}>
         <AuthProvider>
           <EventsDashboard />
         </AuthProvider>
@@ -149,17 +166,28 @@ describe("EventsDashboard", () => {
       expect.any(Object)
     );
 
-    await user.type(screen.getByLabelText(/event name/i), "TDD");
-    await user.selectOptions(screen.getByLabelText(/category/i), "conference");
-    await user.click(screen.getByRole("button", { name: /apply filters/i }));
+    const allPill = screen.getByRole("button", { name: /^all$/i });
+    const moviesPill = screen.getByRole("button", { name: /^movies$/i });
+    expect(allPill).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^comedy$/i })).toBeInTheDocument();
 
-    expect(await screen.findByText("Craftsmanship & TDD Summit")).toBeInTheDocument();
+    await user.click(moviesPill);
+    expect(await screen.findByText("Interstellar IMAX 70mm Special")).toBeInTheDocument();
+    expect(moviesPill).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText(/category/i)).toHaveValue("Movies");
+
     await waitFor(() => {
       const searchUrl = fetchMock.mock.calls[1][0];
-      expect(searchUrl).toContain("http://localhost:8000/api/events/search?");
-      expect(searchUrl).toContain("name=TDD");
-      expect(searchUrl).toContain("category=conference");
+      expect(searchUrl).toBe("http://localhost:8000/api/events/search?category=Movies");
     });
+
+    await user.click(allPill);
+    expect(await screen.findByText("Indie Synthwave Night")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      "http://localhost:8000/api/events",
+      expect.any(Object)
+    );
   });
 
   it("shows empty and error states gracefully", async () => {
@@ -177,7 +205,7 @@ describe("EventsDashboard", () => {
     );
 
     render(
-      <MemoryRouter>
+      <MemoryRouter future={ROUTER_FUTURE}>
         <AuthProvider>
           <EventsDashboard />
         </AuthProvider>
