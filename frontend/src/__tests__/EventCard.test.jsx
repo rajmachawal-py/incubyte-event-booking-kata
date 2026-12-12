@@ -42,7 +42,7 @@ describe("EventCard", () => {
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuemax", "120");
     expect(screen.getByText(/only 2 left/i)).toBeInTheDocument();
 
-    const bookButton = screen.getByRole("button", { name: /^book$/i });
+    const bookButton = screen.getByRole("button", { name: /^book tickets$/i });
     expect(bookButton).toBeEnabled();
 
     await user.click(bookButton);

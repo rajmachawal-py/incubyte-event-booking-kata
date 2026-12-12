@@ -82,25 +82,25 @@ export function LoginPage() {
         </button>
       </form>
 
-      <div className="mt-6 border-t border-gray-200 pt-5">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
+      <div className="mt-6 border-t border-slate-100 pt-5">
+        <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           Quick Demo Access
         </p>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <button
             type="button"
             onClick={() => applyDemoCredentials("user@incubyte.co", "User@123")}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-gray-100"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs font-semibold text-ink shadow-sm transition-all duration-150 hover:border-slate-300 hover:bg-slate-100 active:scale-[0.98]"
           >
-            <UserCheck className="h-4 w-4 text-teal-800" aria-hidden="true" />
+            <UserCheck className="h-4 w-4 text-teal-700" aria-hidden="true" />
             <span>Fill Demo User</span>
           </button>
           <button
             type="button"
             onClick={() => applyDemoCredentials("admin@incubyte.co", "Admin@123")}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950 transition-colors duration-150 hover:bg-amber-100"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs font-semibold text-amber-950 shadow-sm transition-all duration-150 hover:border-amber-300 hover:bg-amber-100 active:scale-[0.98]"
           >
-            <Shield className="h-4 w-4 text-amber-800" aria-hidden="true" />
+            <Shield className="h-4 w-4 text-amber-700" aria-hidden="true" />
             <span>Fill Demo Admin</span>
           </button>
         </div>

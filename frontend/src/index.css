@@ -3,28 +3,30 @@
 @tailwind utilities;
 
 :root {
-  --bg-canvas: #f6f7f4;
+  --bg-canvas: #f8fafc;
   --bg-surface: #ffffff;
-  --text-primary: #111827;
-  --text-secondary: #4b5563;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
   --accent-primary: #0f766e;
   --accent-primary-hover: #115e59;
-  --accent-primary-soft: #ccfbf1;
-  --border-subtle: #e5e7eb;
+  --accent-primary-soft: #ecfdf5;
+  --border-subtle: #e2e8f0;
 }
 
 @layer base {
   body {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
-    font-family: "DM Sans", system-ui, sans-serif;
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   h1,
   h2,
   h3,
   h4 {
-    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.02em;
   }
 
   a:focus-visible,
@@ -46,12 +48,40 @@
   }
 }
 
+@keyframes shimmer-sweep {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
 @layer components {
   .input-field {
-    @apply mt-1.5 block min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-ink placeholder:text-gray-400 focus:border-teal-700;
+    @apply mt-1.5 block min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-ink shadow-sm transition-all duration-150 placeholder:text-slate-400 hover:border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-600/15;
   }
 
   .btn-primary {
-    @apply inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 ease-out hover:bg-brand-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100;
+  }
+
+  .card-surface {
+    @apply rounded-2xl border border-slate-200/80 bg-surface shadow-sm;
+  }
+
+  .skeleton-shimmer {
+    @apply relative overflow-hidden bg-slate-200/70;
+  }
+
+  .skeleton-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.65) 50%,
+      transparent 100%
+    );
+    animation: shimmer-sweep 1.5s infinite;
   }
 }

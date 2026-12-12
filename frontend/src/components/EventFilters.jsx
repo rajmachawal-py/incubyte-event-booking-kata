@@ -71,7 +71,7 @@ export function EventFilters({
     <form
       onSubmit={handleSubmit}
       aria-label="Filter events"
-      className="rounded-2xl border border-gray-200 bg-surface p-5 shadow-sm"
+      className="animate-fade-slide-up rounded-2xl border border-slate-200/80 bg-surface p-5 shadow-sm"
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div>
@@ -183,7 +183,7 @@ export function EventFilters({
         <div className="flex items-end gap-2.5 sm:col-span-2">
           <button
             type="submit"
-            className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-brand-hover"
+            className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 ease-out hover:bg-brand-hover active:scale-[0.98]"
           >
             <Search className="h-4 w-4" aria-hidden="true" />
             <span>Apply Filters</span>
@@ -191,7 +191,7 @@ export function EventFilters({
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-gray-50"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-ink shadow-sm transition-all duration-150 hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>Reset Filters</span>

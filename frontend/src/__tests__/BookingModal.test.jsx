@@ -147,7 +147,7 @@ describe("EventsDashboard booking integration", () => {
 
     expect(await screen.findByText("4 / 10 seats remaining")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /^book$/i }));
+    await user.click(screen.getByRole("button", { name: /^book tickets$/i }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
     const qtyInput = screen.getByLabelText(/number of tickets/i);

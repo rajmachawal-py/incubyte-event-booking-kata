@@ -136,7 +136,7 @@ export function AdminDashboard() {
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-surface p-6 shadow-sm">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-ink">
             Admin Dashboard
@@ -149,35 +149,37 @@ export function AdminDashboard() {
         <button
           type="button"
           onClick={() => setModalState({ open: true, event: null })}
-          className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-brand-hover"
+          className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 ease-out hover:bg-brand-hover active:scale-[0.98]"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>+ Add Event</span>
         </button>
-      </div>
+      </section>
 
       <section aria-label="Event summary metrics" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {kpiCards.map(({ testId, label, value, Icon, iconClass }) => (
           <div
             key={testId}
             data-testid={testId}
-            className="rounded-2xl border border-gray-200 bg-surface p-5 shadow-sm"
+            className="rounded-2xl border border-slate-200/80 bg-surface p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
           >
-            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
               <span>{label}</span>
               <Icon className={`h-4 w-4 ${iconClass}`} aria-hidden="true" />
             </div>
-            <p className="mt-2 text-3xl font-bold text-ink">{value}</p>
+            <p className="mt-2 font-mono text-3xl font-bold tabular-nums text-ink">
+              {value}
+            </p>
           </div>
         ))}
       </section>
 
       <FormAlert message={error} />
 
-      <section className="overflow-hidden rounded-2xl border border-gray-200 bg-surface shadow-sm">
+      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-surface shadow-sm">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200 text-left text-sm">
-            <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wider text-muted">
+          <table className="min-w-full divide-y divide-slate-200/80 text-left text-sm">
+            <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-5 py-3.5">Event</th>
                 <th className="px-5 py-3.5">Category</th>
@@ -203,11 +205,16 @@ export function AdminDashboard() {
               ) : (
                 events.map((event) => {
                   const upcoming = isEventUpcoming(event.date_time);
+                  const capacityTotal = getTotalSeats(event);
+                  const capacityPct =
+                    capacityTotal > 0
+                      ? Math.min(100, Math.round((event.seats_available / capacityTotal) * 100))
+                      : 0;
 
                   return (
-                    <tr key={event.id} className="hover:bg-gray-50/60">
+                    <tr key={event.id} className="transition-colors hover:bg-slate-50/70">
                       <td className="px-5 py-4">
-                        <div className="font-mono text-xs font-semibold text-muted">
+                        <div className="font-mono text-xs font-semibold text-slate-500">
                           {event.event_code}
                         </div>
                         <div className="font-semibold text-ink">{event.name}</div>
@@ -222,21 +229,35 @@ export function AdminDashboard() {
                           {upcoming ? "Upcoming" : "Past"}
                         </span>
                       </td>
-                      <td className="px-5 py-4 font-semibold text-ink">
+                      <td className="px-5 py-4 font-mono font-semibold tabular-nums text-ink">
                         {formatPrice(event.ticket_price)}
                       </td>
                       <td className="px-5 py-4">
-                        <span
-                          className={
-                            event.seats_available === 0
-                              ? "inline-flex rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-900"
-                              : "font-semibold text-ink"
-                          }
-                        >
-                          {event.seats_available === 0
-                            ? `Sold Out (0 / ${getTotalSeats(event)})`
-                            : `${event.seats_available} / ${getTotalSeats(event)}`}
-                        </span>
+                        <div className="space-y-1.5">
+                          <span
+                            className={
+                              event.seats_available === 0
+                                ? "inline-flex rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-rose-900"
+                                : "font-mono text-xs font-semibold tabular-nums text-ink"
+                            }
+                          >
+                            {event.seats_available === 0
+                              ? `Sold Out (0 / ${capacityTotal})`
+                              : `${event.seats_available} / ${capacityTotal}`}
+                          </span>
+                          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className={
+                                event.seats_available === 0
+                                  ? "h-full rounded-full bg-rose-500"
+                                  : event.seats_available <= 5
+                                    ? "h-full rounded-full bg-amber-500"
+                                    : "h-full rounded-full bg-emerald-600"
+                              }
+                              style={{ width: `${capacityPct}%` }}
+                            />
+                          </div>
+                        </div>
                       </td>
                       <td className="px-5 py-4">
                         <div className="flex flex-wrap items-center justify-end gap-2">
