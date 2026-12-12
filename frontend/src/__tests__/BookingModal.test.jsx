@@ -137,7 +137,7 @@ describe("EventsDashboard booking integration", () => {
       );
 
     render(
-      <MemoryRouter>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <AuthProvider>
           <EventsDashboard />
         </AuthProvider>

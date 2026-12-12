@@ -9,6 +9,8 @@ import { AuthProvider, useAuth } from "../context/AuthContext";
 import { LoginPage } from "../pages/LoginPage";
 import { RegisterPage } from "../pages/RegisterPage";
 
+const ROUTER_FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true };
+
 function AuthProbe() {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   return (
@@ -69,7 +71,7 @@ describe("AuthContext & Navbar RBAC", () => {
     );
 
     const { unmount } = render(
-      <MemoryRouter>
+      <MemoryRouter future={ROUTER_FUTURE}>
         <AuthProvider>
           <Navbar />
           <AuthProbe />
@@ -94,7 +96,7 @@ describe("AuthContext & Navbar RBAC", () => {
     );
 
     render(
-      <MemoryRouter>
+      <MemoryRouter future={ROUTER_FUTURE}>
         <AuthProvider>
           <Navbar />
           <AuthProbe />
@@ -122,7 +124,7 @@ describe("LoginPage", () => {
     );
 
     render(
-      <MemoryRouter initialEntries={["/login"]}>
+      <MemoryRouter future={ROUTER_FUTURE} initialEntries={["/login"]}>
         <AuthProvider>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
@@ -158,7 +160,7 @@ describe("LoginPage", () => {
     );
 
     render(
-      <MemoryRouter initialEntries={["/login"]}>
+      <MemoryRouter future={ROUTER_FUTURE} initialEntries={["/login"]}>
         <AuthProvider>
           <LoginPage />
         </AuthProvider>
@@ -184,7 +186,7 @@ describe("RegisterPage", () => {
     );
 
     render(
-      <MemoryRouter initialEntries={["/register"]}>
+      <MemoryRouter future={ROUTER_FUTURE} initialEntries={["/register"]}>
         <AuthProvider>
           <Routes>
             <Route path="/register" element={<RegisterPage />} />
@@ -218,7 +220,7 @@ describe("RegisterPage", () => {
     );
 
     render(
-      <MemoryRouter initialEntries={["/register"]}>
+      <MemoryRouter future={ROUTER_FUTURE} initialEntries={["/register"]}>
         <AuthProvider>
           <RegisterPage />
         </AuthProvider>

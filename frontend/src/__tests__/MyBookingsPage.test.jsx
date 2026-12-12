@@ -98,7 +98,7 @@ describe("MyBookingsPage", () => {
       );
 
     render(
-      <MemoryRouter>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <AuthProvider>
           <MyBookingsPage />
         </AuthProvider>
@@ -147,7 +147,7 @@ describe("MyBookingsPage", () => {
     );
 
     render(
-      <MemoryRouter>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <AuthProvider>
           <MyBookingsPage />
         </AuthProvider>

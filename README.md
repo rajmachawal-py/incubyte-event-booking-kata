@@ -34,7 +34,7 @@ models/       (ORM entities: User, Event, Booking + UTCDateTime TypeDecorator)
 - **API Client & Auth State:** `api/client.js` attaches `Authorization: Bearer <token>` automatically and handles `401` auto-logout via `AuthContext.jsx`.
 - **Pages & Components:**
   - Auth & Navigation: `Navbar.jsx`, `LoginPage.jsx` (with one-click demo credential buttons), `RegisterPage.jsx`, `AuthLayout.jsx`, `FormAlert.jsx`.
-  - Discovery & Booking: `EventsDashboard.jsx`, `EventFilters.jsx`, `EventCard.jsx`, `BookingModal.jsx`, `Modal.jsx`.
+  - Discovery & Booking: `EventsDashboard.jsx`, `EventFilters.jsx`, `EventCard.jsx`, `CategoryBadge.jsx`, `BookingModal.jsx`, `Modal.jsx` (standardized categories: `Movies`, `Concert`, `Sports`, `Conference`, `Theatre`, `Comedy` with quick category filter pills).
   - User Reservations: `MyBookingsPage.jsx`.
   - Admin Management: `AdminDashboard.jsx`, `AdminEventModal.jsx`.
 
@@ -123,7 +123,7 @@ Open `http://localhost:5173` in your browser.
 
 ### Backend (`pytest -v --cov=app --cov-report=term-missing` in `backend/`)
 
-**Result:** **61 passed** (`test_auth.py`, `test_events.py`, `test_bookings.py`, `test_concurrency.py`) — **97% total coverage**:
+**Result:** **69 passed** (`test_auth.py`, `test_events.py`, `test_bookings.py`, `test_concurrency.py`) — **97% total coverage**:
 
 ```text
 Name                               Stmts   Miss  Cover   Missing
@@ -137,7 +137,7 @@ app\api\events.py                     37      0   100%
 app\config.py                         20      1    95%   27
 app\database.py                       42      0   100%
 app\exceptions.py                     44      1    98%   62
-app\main.py                           22      0   100%
+app\main.py                           25      0   100%
 app\models\__init__.py                 4      0   100%
 app\models\booking.py                 22      0   100%
 app\models\event.py                   31      4    87%   18, 20, 25, 28
@@ -147,16 +147,16 @@ app\repositories\booking_repo.py      15      0   100%
 app\repositories\event_repo.py        51      3    94%   68-70
 app\repositories\user_repo.py         21      3    86%   40-42
 app\schemas\__init__.py                0      0   100%
-app\schemas\auth.py                   20      0   100%
+app\schemas\auth.py                   27      1    96%   20
 app\schemas\booking.py                19      0   100%
-app\schemas\event.py                  29      0   100%
+app\schemas\event.py                  31      0   100%
 app\seed.py                           30      6    80%   112-117, 121
 app\services\__init__.py               0      0   100%
 app\services\auth_service.py          47      0   100%
 app\services\booking_service.py       66      1    98%   39
 app\services\event_service.py         48      2    96%   13, 96
 ----------------------------------------------------------------
-TOTAL                                649     21    97%
+TOTAL                                661     22    97%
 ```
 
 ### Frontend (`npm test` & `npm run build` in `frontend/`)

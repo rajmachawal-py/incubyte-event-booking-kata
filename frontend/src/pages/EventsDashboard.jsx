@@ -9,6 +9,12 @@ import { EventFilters } from "../components/EventFilters";
 import { FormAlert } from "../components/FormAlert";
 import { EVENT_CATEGORIES } from "../utils/formatters";
 
+function categoryPillClass(isSelected) {
+  return isSelected
+    ? "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors duration-150"
+    : "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-gray-100";
+}
+
 function buildSearchParams(filters) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
@@ -122,11 +128,7 @@ export function EventsDashboard({ onSelectEvent }) {
           type="button"
           aria-pressed={activeCategory === ""}
           onClick={() => handleCategoryPillClick("")}
-          className={
-            activeCategory === ""
-              ? "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors duration-150"
-              : "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-gray-100"
-          }
+          className={categoryPillClass(activeCategory === "")}
         >
           <LayoutGrid className="h-4 w-4" aria-hidden="true" />
           <span>All</span>
@@ -140,11 +142,7 @@ export function EventsDashboard({ onSelectEvent }) {
               type="button"
               aria-pressed={isSelected}
               onClick={() => handleCategoryPillClick(category)}
-              className={
-                isSelected
-                  ? "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors duration-150"
-                  : "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-gray-100"
-              }
+              className={categoryPillClass(isSelected)}
             >
               <CategoryIcon category={category} className="h-4 w-4" />
               <span>{category}</span>
