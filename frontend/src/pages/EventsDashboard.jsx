@@ -2,6 +2,7 @@ import { CalendarSearch } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { apiRequest } from "../api/client";
+import { BookingModal } from "../components/BookingModal";
 import { EventCard } from "../components/EventCard";
 import { EventFilters } from "../components/EventFilters";
 import { FormAlert } from "../components/FormAlert";
@@ -66,6 +67,13 @@ export function EventsDashboard({ onSelectEvent }) {
     onSelectEvent?.(event);
   };
 
+  const handleBookingSuccess = (booking) => {
+    if (!booking?.event) return;
+    setEvents((prev) =>
+      prev.map((item) => (item.id === booking.event_id ? booking.event : item))
+    );
+  };
+
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -87,15 +95,6 @@ export function EventsDashboard({ onSelectEvent }) {
       <EventFilters onSearch={handleSearch} onReset={loadUpcomingEvents} />
 
       <FormAlert message={error} />
-
-      {selectedEvent && !onSelectEvent && (
-        <div
-          role="status"
-          className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900"
-        >
-          Selected <strong>{selectedEvent.name}</strong> ({selectedEvent.event_code}) for booking.
-        </div>
-      )}
 
       {loading ? (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3" aria-busy="true">
@@ -123,6 +122,14 @@ export function EventsDashboard({ onSelectEvent }) {
             <EventCard key={event.id} event={event} onBook={handleBookClick} />
           ))}
         </section>
+      )}
+
+      {selectedEvent && (
+        <BookingModal
+          event={selectedEvent}
+          onClose={() => setSelectedEvent(null)}
+          onSuccess={handleBookingSuccess}
+        />
       )}
     </main>
   );
