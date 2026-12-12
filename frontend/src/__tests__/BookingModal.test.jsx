@@ -18,6 +18,7 @@ const sampleEvent = {
   date_time: FUTURE_DATE,
   ticket_price: "49.99",
   seats_available: 4,
+  total_seats: 10,
 };
 
 describe("BookingModal", () => {
@@ -48,7 +49,7 @@ describe("BookingModal", () => {
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText("Indie Synthwave Night")).toBeInTheDocument();
-    expect(screen.getByText(/4 seats available/i)).toBeInTheDocument();
+    expect(screen.getByText(/4 \/ 10 seats remaining/i)).toBeInTheDocument();
 
     const qtyInput = screen.getByLabelText(/number of tickets/i);
     expect(qtyInput).toHaveAttribute("min", "1");
@@ -144,7 +145,7 @@ describe("EventsDashboard booking integration", () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByText("4 seats available")).toBeInTheDocument();
+    expect(await screen.findByText("4 / 10 seats remaining")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /^book$/i }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -158,6 +159,104 @@ describe("EventsDashboard booking integration", () => {
     await user.click(screen.getByRole("button", { name: /done/i }));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByText("2 seats available")).toBeInTheDocument();
+    expect(screen.getByText("2 / 10 seats remaining")).toBeInTheDocument();
+  });
+});
+
+describe("BookingModal Movies interactive seat map", () => {
+  it("loads seat map, disables booked seats, toggles selection, and submits seat_numbers", async () => {
+    const user = userEvent.setup();
+    const onSuccess = vi.fn();
+
+    const movieEvent = {
+      id: 42,
+      event_code: "MOVI-2026-01",
+      name: "Interstellar IMAX 70mm Special",
+      venue: "IMAX Grand Cinema",
+      category: "Movies",
+      date_time: FUTURE_DATE,
+      ticket_price: "18.50",
+      seats_available: 10,
+      total_seats: 12,
+    };
+
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            event_id: 42,
+            category: "Movies",
+            total_seats: 12,
+            seats_available: 10,
+            booked_seats: ["A1", "A2"],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: 101,
+            user_id: 2,
+            event_id: 42,
+            tickets: 2,
+            total_price: "37.00",
+            booked_at: new Date().toISOString(),
+            status: "confirmed",
+            booked_seats: ["A3", "A4"],
+            event: { ...movieEvent, seats_available: 8 },
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    render(<BookingModal event={movieEvent} onClose={vi.fn()} onSuccess={onSuccess} />);
+
+    expect(await screen.findByText("SCREEN")).toBeInTheDocument();
+    expect(screen.getByText("10 / 12 seats remaining")).toBeInTheDocument();
+    expect(screen.getByText("Available")).toBeInTheDocument();
+    expect(screen.getByText("Selected")).toBeInTheDocument();
+    expect(screen.getByText("Booked")).toBeInTheDocument();
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "http://localhost:8000/api/events/42/seats",
+      expect.any(Object)
+    );
+
+    // Booked seats are disabled
+    expect(screen.getByRole("button", { name: /seat a1/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /seat a2/i })).toBeDisabled();
+
+    // Number input should not be shown for interactive cinema map
+    expect(screen.queryByLabelText(/number of tickets/i)).not.toBeInTheDocument();
+
+    const confirmBtn = screen.getByRole("button", { name: /confirm booking/i });
+    expect(confirmBtn).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: /seat a3/i }));
+    await user.click(screen.getByRole("button", { name: /seat a4/i }));
+
+    expect(screen.getByText(/selected:\s*a3,\s*a4/i)).toBeInTheDocument();
+    expect(screen.getByTestId("booking-total")).toHaveTextContent("$37.00");
+    expect(confirmBtn).toBeEnabled();
+
+    await user.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        2,
+        "http://localhost:8000/api/events/42/book",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ tickets: 2, seat_numbers: ["A3", "A4"] }),
+        })
+      );
+    });
+
+    expect(await screen.findByText(/booking confirmed/i)).toBeInTheDocument();
+    expect(screen.getByText(/A3, A4/)).toBeInTheDocument();
+    expect(onSuccess).toHaveBeenCalledTimes(1);
   });
 });

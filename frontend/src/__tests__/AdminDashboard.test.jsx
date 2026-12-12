@@ -20,6 +20,7 @@ const adminEvents = [
     date_time: FUTURE_DATE,
     ticket_price: "49.99",
     seats_available: 100,
+    total_seats: 150,
   },
   {
     id: 2,
@@ -30,6 +31,7 @@ const adminEvents = [
     date_time: FUTURE_DATE,
     ticket_price: "65.00",
     seats_available: 0,
+    total_seats: 80,
   },
   {
     id: 3,
@@ -40,6 +42,7 @@ const adminEvents = [
     date_time: PAST_DATE,
     ticket_price: "55.00",
     seats_available: 25,
+    total_seats: 100,
   },
 ];
 
@@ -65,6 +68,7 @@ describe("AdminDashboard", () => {
       date_time: FUTURE_DATE,
       ticket_price: "120.00",
       seats_available: 80,
+      total_seats: 80,
     };
 
     const fetchMock = vi
@@ -93,7 +97,7 @@ describe("AdminDashboard", () => {
       // 4. Add Seats POST /api/events/2/add-seats
       .mockResolvedValueOnce(
         new Response(
-          JSON.stringify({ ...adminEvents[1], seats_available: 30 }),
+          JSON.stringify({ ...adminEvents[1], seats_available: 30, total_seats: 110 }),
           { status: 200, headers: { "Content-Type": "application/json" } }
         )
       )
@@ -109,6 +113,8 @@ describe("AdminDashboard", () => {
     );
 
     expect(await screen.findByText("Indie Synthwave Night")).toBeInTheDocument();
+    expect(screen.getByText("100 / 150")).toBeInTheDocument();
+    expect(screen.getByText("Sold Out (0 / 80)")).toBeInTheDocument();
 
     // Verify 4 KPI cards
     expect(within(screen.getByTestId("kpi-total-events")).getByText("3")).toBeInTheDocument();
@@ -220,6 +226,8 @@ describe("AdminDashboard", () => {
     );
 
     expect(await screen.findByText("Indie Synthwave Night")).toBeInTheDocument();
+    expect(screen.getByText("100 / 150")).toBeInTheDocument();
+    expect(screen.getByText("Sold Out (0 / 80)")).toBeInTheDocument();
 
     // Edit legacy lowercase "concert" event -> must pre-select "Concert"
     const legacyRow = screen.getByText("Indie Synthwave Night").closest("tr");

@@ -18,15 +18,17 @@ const mockBookings = [
     total_price: "99.98",
     booked_at: new Date().toISOString(),
     status: "confirmed",
+    booked_seats: ["A3", "A4"],
     event: {
       id: 1,
-      event_code: "CONC-2026-01",
+      event_code: "MOVI-2026-01",
       name: "Upcoming Rock Show",
       venue: "Skyline Amphitheatre",
-      category: "concert",
+      category: "Movies",
       date_time: FUTURE_DATE,
       ticket_price: "49.99",
       seats_available: 118,
+      total_seats: 120,
     },
   },
   {
@@ -106,7 +108,8 @@ describe("MyBookingsPage", () => {
     );
 
     expect(await screen.findByText("Upcoming Rock Show")).toBeInTheDocument();
-    expect(screen.getByText("CONC-2026-01")).toBeInTheDocument();
+    expect(screen.getByText("MOVI-2026-01")).toBeInTheDocument();
+    expect(screen.getByText(/seats:\s*a3,\s*a4/i)).toBeInTheDocument();
     expect(screen.getByText("$99.98")).toBeInTheDocument();
     expect(screen.getByText("Already Cancelled Play")).toBeInTheDocument();
     expect(screen.getByText("Past Classical Gala")).toBeInTheDocument();

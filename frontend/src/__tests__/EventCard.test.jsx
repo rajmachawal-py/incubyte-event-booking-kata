@@ -21,13 +21,14 @@ const baseEvent = {
   date_time: FUTURE_DATE,
   ticket_price: "49.99",
   seats_available: 120,
+  total_seats: 150,
 };
 
 describe("EventCard", () => {
-  it("renders event details, low-seat urgency badge, and enables Book for future available events", async () => {
+  it("renders event details, remaining/total capacity, urgency badge, and enables Book", async () => {
     const user = userEvent.setup();
     const onBook = vi.fn();
-    const lowSeatEvent = { ...baseEvent, seats_available: 2 };
+    const lowSeatEvent = { ...baseEvent, seats_available: 2, total_seats: 120 };
 
     render(<EventCard event={lowSeatEvent} onBook={onBook} />);
 
@@ -36,6 +37,9 @@ describe("EventCard", () => {
     expect(screen.getByText("Skyline Amphitheatre")).toBeInTheDocument();
     expect(screen.getByText("Concert")).toBeInTheDocument();
     expect(screen.getByText(/49\.99/)).toBeInTheDocument();
+    expect(screen.getByText("2 / 120 seats remaining")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuemax", "120");
     expect(screen.getByText(/only 2 left/i)).toBeInTheDocument();
 
     const bookButton = screen.getByRole("button", { name: /^book$/i });
@@ -45,9 +49,15 @@ describe("EventCard", () => {
     expect(onBook).toHaveBeenCalledWith(lowSeatEvent);
   });
 
-  it("disables Book button and labels it Sold Out when seats_available is 0", () => {
-    render(<EventCard event={{ ...baseEvent, seats_available: 0 }} onBook={vi.fn()} />);
+  it("disables Book button and shows 0 / total seats remaining when sold out", () => {
+    render(
+      <EventCard
+        event={{ ...baseEvent, category: "Theatre", seats_available: 0, total_seats: 80 }}
+        onBook={vi.fn()}
+      />
+    );
 
+    expect(screen.getByText("0 / 80 seats remaining")).toBeInTheDocument();
     const soldOutButton = screen.getByRole("button", { name: /sold out/i });
     expect(soldOutButton).toBeDisabled();
   });
