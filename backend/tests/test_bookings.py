@@ -400,7 +400,14 @@ class TestDemoSeedAndCors:
         events = db_session.query(Event).all()
         assert len(events) == 6
         categories = {e.category for e in events}
-        assert {"concert", "conference", "sports", "theatre"}.issubset(categories)
+        assert categories == {
+            "Movies",
+            "Concert",
+            "Sports",
+            "Conference",
+            "Theatre",
+            "Comedy",
+        }
 
         now = datetime.now(timezone.utc)
         assert any(e.date_time <= now for e in events)

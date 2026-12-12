@@ -457,3 +457,72 @@ class TestEventSearchUpdateDeleteEndpoints:
             == 403
         )
         assert client.delete(f"/api/events/{target['id']}").status_code == 401
+
+
+class TestEventAuditAndCategories:
+    def test_health_root_endpoint_returns_200(self, client):
+        response = client.get("/")
+        assert response.status_code == 200
+        assert response.json()["status"] == "ok"
+
+    def test_create_event_rejects_whitespace_only_fields(self, client):
+        admin_headers = _auth_headers(client, email="admin_ws@events.com", role="admin")
+        response = client.post(
+            "/api/events",
+            json={
+                "event_code": "   ",
+                "name": "   ",
+                "venue": "Main Hall",
+                "category": "Movies",
+                "date_time": _future_iso(days=5),
+                "ticket_price": 20.00,
+                "seats_available": 50,
+            },
+            headers=admin_headers,
+        )
+        assert response.status_code == 422
+
+    @pytest.mark.parametrize(
+        ("stored_category", "query_category"),
+        [
+            ("Movies", "movies"),
+            ("Concert", "CONCERT"),
+            ("Sports", "sports"),
+            ("Conference", "CoNfErEnCe"),
+            ("Theatre", "theatre"),
+            ("Comedy", "COMEDY"),
+        ],
+    )
+    def test_search_category_is_case_insensitive_for_all_standard_categories(
+        self, client, stored_category, query_category
+    ):
+        admin_headers = _auth_headers(
+            client, email=f"admin_{stored_category.lower()}@events.com", role="admin"
+        )
+        user_headers = _auth_headers(
+            client, email=f"user_{stored_category.lower()}@events.com", role="user"
+        )
+        create_resp = client.post(
+            "/api/events",
+            json={
+                "event_code": f"CAT-{stored_category.upper()}",
+                "name": f"{stored_category} Showcase",
+                "venue": "Metro Venue",
+                "category": stored_category,
+                "date_time": _future_iso(days=4),
+                "ticket_price": 30.00,
+                "seats_available": 25,
+            },
+            headers=admin_headers,
+        )
+        assert create_resp.status_code == 201
+
+        search_resp = client.get(
+            "/api/events/search",
+            params={"category": query_category},
+            headers=user_headers,
+        )
+        assert search_resp.status_code == 200
+        results = search_resp.json()
+        assert len(results) == 1
+        assert results[0]["category"] == stored_category
