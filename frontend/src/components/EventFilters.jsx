@@ -13,6 +13,14 @@ const INITIAL_FILTERS = {
   max_price: "",
 };
 
+function buildInitialFilters(initialValues, selectedCategory) {
+  return {
+    ...INITIAL_FILTERS,
+    ...(initialValues ?? {}),
+    ...(selectedCategory !== undefined ? { category: selectedCategory } : {}),
+  };
+}
+
 export function EventFilters({
   selectedCategory,
   initialValues,
@@ -20,11 +28,9 @@ export function EventFilters({
   onSearch,
   onReset,
 }) {
-  const [filters, setFilters] = useState(() => ({
-    ...INITIAL_FILTERS,
-    ...(initialValues ?? {}),
-    ...(selectedCategory !== undefined ? { category: selectedCategory } : {}),
-  }));
+  const [filters, setFilters] = useState(() =>
+    buildInitialFilters(initialValues, selectedCategory)
+  );
 
   useEffect(() => {
     if (selectedCategory !== undefined) {
@@ -34,11 +40,7 @@ export function EventFilters({
 
   useEffect(() => {
     if (initialValues !== undefined) {
-      setFilters({
-        ...INITIAL_FILTERS,
-        ...initialValues,
-        ...(selectedCategory !== undefined ? { category: selectedCategory } : {}),
-      });
+      setFilters(buildInitialFilters(initialValues, selectedCategory));
     }
   }, [initialValues, isOpen, selectedCategory]);
 

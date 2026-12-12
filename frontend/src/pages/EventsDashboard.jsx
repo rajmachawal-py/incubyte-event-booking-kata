@@ -9,10 +9,13 @@ import { EventFilters } from "../components/EventFilters";
 import { FormAlert } from "../components/FormAlert";
 import { EVENT_CATEGORIES } from "../utils/formatters";
 
+const TOOLBAR_PILL_BASE =
+  "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm transition-colors duration-150";
+
 function categoryPillClass(isSelected) {
   return isSelected
-    ? "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors duration-150"
-    : "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-gray-100";
+    ? `${TOOLBAR_PILL_BASE} bg-brand font-semibold text-white shadow-sm`
+    : `${TOOLBAR_PILL_BASE} border border-gray-200 bg-surface font-medium text-ink hover:bg-gray-100`;
 }
 
 function buildSearchParams(filters) {
@@ -45,9 +48,9 @@ function countActiveDetailedFilters(filters) {
 
 function filtersToggleClass(isOpen, hasActiveFilters) {
   if (hasActiveFilters || isOpen) {
-    return "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-emerald-500 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 shadow-sm transition-colors duration-150 hover:bg-emerald-100";
+    return `${TOOLBAR_PILL_BASE} border border-emerald-500 bg-emerald-50 font-semibold text-emerald-800 shadow-sm hover:bg-emerald-100`;
   }
-  return "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-gray-100";
+  return `${TOOLBAR_PILL_BASE} border border-gray-200 bg-surface font-medium text-ink hover:bg-gray-100`;
 }
 
 export function EventsDashboard({ onSelectEvent }) {
@@ -57,6 +60,8 @@ export function EventsDashboard({ onSelectEvent }) {
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [activeFilters, setActiveFilters] = useState({});
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+
+  const activeDetailCount = countActiveDetailedFilters(activeFilters);
 
   const fetchEvents = useCallback(async (endpoint, fallbackError) => {
     setLoading(true);
@@ -184,18 +189,15 @@ export function EventsDashboard({ onSelectEvent }) {
           aria-expanded={isFiltersOpen}
           aria-controls="event-filters-panel"
           onClick={() => setIsFiltersOpen((prev) => !prev)}
-          className={filtersToggleClass(
-            isFiltersOpen,
-            countActiveDetailedFilters(activeFilters) > 0
-          )}
+          className={filtersToggleClass(isFiltersOpen, activeDetailCount > 0)}
         >
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
           <span>Filters</span>
-          {countActiveDetailedFilters(activeFilters) > 0 && (
+          {activeDetailCount > 0 && (
             <>
               {" "}
               <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">
-                ({countActiveDetailedFilters(activeFilters)})
+                ({activeDetailCount})
               </span>
             </>
           )}
