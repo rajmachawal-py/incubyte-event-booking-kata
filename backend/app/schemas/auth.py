@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models.user import UserRole
 
@@ -10,6 +10,15 @@ class UserRegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=6, max_length=128)
     role: UserRole = UserRole.USER
+
+    @field_validator("name")
+    @classmethod
+    def strip_non_empty_name(cls, value: str) -> str:
+        """Ensure display name is not blank whitespace."""
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Name cannot be blank.")
+        return cleaned
 
 
 class UserLoginRequest(BaseModel):
