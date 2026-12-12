@@ -1,4 +1,4 @@
-import { CalendarSearch, LayoutGrid } from "lucide-react";
+import { CalendarSearch, LayoutGrid, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { apiRequest } from "../api/client";
@@ -30,12 +30,33 @@ function buildSearchParams(filters) {
   return params;
 }
 
+const DETAIL_FILTER_KEYS = [
+  "name",
+  "venue",
+  "min_price",
+  "max_price",
+  "start_date",
+  "end_date",
+];
+
+function countActiveDetailedFilters(filters) {
+  return DETAIL_FILTER_KEYS.filter((key) => Boolean(filters[key])).length;
+}
+
+function filtersToggleClass(isOpen, hasActiveFilters) {
+  if (hasActiveFilters || isOpen) {
+    return "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-emerald-500 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 shadow-sm transition-colors duration-150 hover:bg-emerald-100";
+  }
+  return "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-gray-100";
+}
+
 export function EventsDashboard({ onSelectEvent }) {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [activeFilters, setActiveFilters] = useState({});
+  const [isFiltersOpen, setIsFiltersOpen] = useState(false);
 
   const fetchEvents = useCallback(async (endpoint, fallbackError) => {
     setLoading(true);
@@ -74,7 +95,13 @@ export function EventsDashboard({ onSelectEvent }) {
 
   const handleReset = async () => {
     setActiveFilters({});
+    setIsFiltersOpen(false);
     await loadUpcomingEvents();
+  };
+
+  const handleFilterSubmit = async (filters) => {
+    setIsFiltersOpen(false);
+    await runFilteredSearch(filters);
   };
 
   const handleCategoryPillClick = async (category) => {
@@ -119,43 +146,71 @@ export function EventsDashboard({ onSelectEvent }) {
         )}
       </div>
 
-      <div
-        role="group"
-        aria-label="Quick category filter"
-        className="flex flex-wrap items-center gap-2"
-      >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="group"
+          aria-label="Quick category filter"
+          className="flex flex-wrap items-center gap-2"
+        >
+          <button
+            type="button"
+            aria-pressed={activeCategory === ""}
+            onClick={() => handleCategoryPillClick("")}
+            className={categoryPillClass(activeCategory === "")}
+          >
+            <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+            <span>All</span>
+          </button>
+
+          {EVENT_CATEGORIES.map((category) => {
+            const isSelected = activeCategory === category;
+            return (
+              <button
+                key={category}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => handleCategoryPillClick(category)}
+                className={categoryPillClass(isSelected)}
+              >
+                <CategoryIcon category={category} className="h-4 w-4" />
+                <span>{category}</span>
+              </button>
+            );
+          })}
+        </div>
+
         <button
           type="button"
-          aria-pressed={activeCategory === ""}
-          onClick={() => handleCategoryPillClick("")}
-          className={categoryPillClass(activeCategory === "")}
+          aria-expanded={isFiltersOpen}
+          aria-controls="event-filters-panel"
+          onClick={() => setIsFiltersOpen((prev) => !prev)}
+          className={filtersToggleClass(
+            isFiltersOpen,
+            countActiveDetailedFilters(activeFilters) > 0
+          )}
         >
-          <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-          <span>All</span>
+          <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+          <span>Filters</span>
+          {countActiveDetailedFilters(activeFilters) > 0 && (
+            <>
+              {" "}
+              <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">
+                ({countActiveDetailedFilters(activeFilters)})
+              </span>
+            </>
+          )}
         </button>
-
-        {EVENT_CATEGORIES.map((category) => {
-          const isSelected = activeCategory === category;
-          return (
-            <button
-              key={category}
-              type="button"
-              aria-pressed={isSelected}
-              onClick={() => handleCategoryPillClick(category)}
-              className={categoryPillClass(isSelected)}
-            >
-              <CategoryIcon category={category} className="h-4 w-4" />
-              <span>{category}</span>
-            </button>
-          );
-        })}
       </div>
 
-      <EventFilters
-        selectedCategory={activeCategory}
-        onSearch={runFilteredSearch}
-        onReset={handleReset}
-      />
+      <div id="event-filters-panel">
+        <EventFilters
+          isOpen={isFiltersOpen}
+          initialValues={activeFilters}
+          selectedCategory={activeCategory}
+          onSearch={handleFilterSubmit}
+          onReset={handleReset}
+        />
+      </div>
 
       <FormAlert message={error} />
 

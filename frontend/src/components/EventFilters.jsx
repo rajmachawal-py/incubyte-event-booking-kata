@@ -13,14 +13,34 @@ const INITIAL_FILTERS = {
   max_price: "",
 };
 
-export function EventFilters({ selectedCategory, onSearch, onReset }) {
-  const [filters, setFilters] = useState(INITIAL_FILTERS);
+export function EventFilters({
+  selectedCategory,
+  initialValues,
+  isOpen = true,
+  onSearch,
+  onReset,
+}) {
+  const [filters, setFilters] = useState(() => ({
+    ...INITIAL_FILTERS,
+    ...(initialValues ?? {}),
+    ...(selectedCategory !== undefined ? { category: selectedCategory } : {}),
+  }));
 
   useEffect(() => {
     if (selectedCategory !== undefined) {
       setFilters((prev) => ({ ...prev, category: selectedCategory }));
     }
   }, [selectedCategory]);
+
+  useEffect(() => {
+    if (initialValues !== undefined) {
+      setFilters({
+        ...INITIAL_FILTERS,
+        ...initialValues,
+        ...(selectedCategory !== undefined ? { category: selectedCategory } : {}),
+      });
+    }
+  }, [initialValues, isOpen, selectedCategory]);
 
   const handleChange = (field) => (event) => {
     setFilters((prev) => ({ ...prev, [field]: event.target.value }));
@@ -40,6 +60,10 @@ export function EventFilters({ selectedCategory, onSearch, onReset }) {
     setFilters(INITIAL_FILTERS);
     onReset?.();
   };
+
+  if (!isOpen) {
+    return null;
+  }
 
   return (
     <form
