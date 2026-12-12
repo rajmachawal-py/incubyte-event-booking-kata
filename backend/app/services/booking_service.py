@@ -57,6 +57,28 @@ class BookingService:
         _ = booking.event
         return booking
 
+    def _resolve_seat_selection(
+        self,
+        *,
+        event: Event,
+        tickets: int,
+        seat_numbers: list[str] | None,
+    ) -> list[str] | None:
+        """Validate requested seat labels and verify none are already reserved."""
+        if seat_numbers is None:
+            return None
+
+        normalized = normalize_and_validate_seat_selection(
+            seat_numbers,
+            tickets=tickets,
+            total_seats=event.total_seats,
+        )
+        confirmed_booked = set(self.booking_repo.list_confirmed_booked_seats(event.id))
+        conflicts = [seat for seat in normalized if seat in confirmed_booked]
+        if conflicts:
+            raise SeatAlreadyBookedError(conflicts)
+        return normalized
+
     def book_tickets(
         self,
         *,
@@ -72,23 +94,14 @@ class BookingService:
             event = self._lock_event_or_raise(event_id)
             if self._has_event_started(event):
                 raise PastEventBookingError()
-
-            normalized_seats: list[str] | None = None
-            if seat_numbers is not None:
-                normalized_seats = normalize_and_validate_seat_selection(
-                    seat_numbers,
-                    tickets=tickets,
-                    total_seats=event.total_seats,
-                )
-
             if tickets > event.seats_available:
                 raise InsufficientSeatsError(event.seats_available)
 
-            if normalized_seats is not None:
-                confirmed_booked = set(self.booking_repo.list_confirmed_booked_seats(event_id))
-                conflicts = [seat for seat in normalized_seats if seat in confirmed_booked]
-                if conflicts:
-                    raise SeatAlreadyBookedError(conflicts)
+            normalized_seats = self._resolve_seat_selection(
+                event=event,
+                tickets=tickets,
+                seat_numbers=seat_numbers,
+            )
 
             event.seats_available -= tickets
             total_price = (event.ticket_price * tickets).quantize(Decimal("0.01"))

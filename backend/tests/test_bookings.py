@@ -420,6 +420,17 @@ class TestDemoSeedAndCors:
         )
         assert all(e.total_seats >= e.seats_available for e in events)
 
+    def test_cors_allows_react_frontend_origin(self, client):
+        response = client.options(
+            "/api/events",
+            headers={
+                "Origin": "http://localhost:5173",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert response.status_code == 200
+        assert response.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
 
 class TestMovieSeatSelection:
     def _create_movie_event(self, client, admin_headers, *, total_seats: int = 20):
@@ -520,14 +531,3 @@ class TestMovieSeatSelection:
         )
         assert resp.status_code == 400
         assert client.get(f"/api/events/{movie['id']}/seats", headers=user_headers).json()["seats_available"] == 20
-
-    def test_cors_allows_react_frontend_origin(self, client):
-        response = client.options(
-            "/api/events",
-            headers={
-                "Origin": "http://localhost:5173",
-                "Access-Control-Request-Method": "GET",
-            },
-        )
-        assert response.status_code == 200
-        assert response.headers.get("access-control-allow-origin") == "http://localhost:5173"
