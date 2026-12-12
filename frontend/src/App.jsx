@@ -4,6 +4,7 @@ import { Navbar } from "./components/Navbar";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { EventsDashboard } from "./pages/EventsDashboard";
 import { LoginPage } from "./pages/LoginPage";
+import { MyBookingsPage } from "./pages/MyBookingsPage";
 import { RegisterPage } from "./pages/RegisterPage";
 
 function ProtectedRoute({ children, adminOnly = false }) {
@@ -46,7 +47,7 @@ export function App() {
               path="/bookings"
               element={
                 <ProtectedRoute>
-                  <PlaceholderPage title="My Bookings" />
+                  <MyBookingsPage />
                 </ProtectedRoute>
               }
             />
