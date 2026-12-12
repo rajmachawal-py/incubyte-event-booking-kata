@@ -144,6 +144,12 @@ export function MyBookingsPage() {
                     <p className="text-xs text-muted">
                       Booking #{booking.id} · Booked on {formatDateTime(booking.booked_at)}
                     </p>
+
+                    {Array.isArray(booking.booked_seats) && booking.booked_seats.length > 0 && (
+                      <p className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-900">
+                        Seats: {booking.booked_seats.join(", ")}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex flex-col items-end gap-3">

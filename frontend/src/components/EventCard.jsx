@@ -1,6 +1,7 @@
 import { AlertTriangle, Calendar, MapPin, Tag, Ticket, Users } from "lucide-react";
 
 import { formatDateTime, formatPrice, isEventUpcoming } from "../utils/formatters";
+import { formatCapacitySummary, getTotalSeats } from "../utils/seatLayout";
 import { CategoryBadge } from "./CategoryBadge";
 
 export function EventCard({ event, onBook }) {
@@ -8,6 +9,16 @@ export function EventCard({ event, onBook }) {
   const isSoldOut = event.seats_available === 0;
   const isLowSeats = !hasStarted && event.seats_available >= 1 && event.seats_available <= 5;
   const isDisabled = hasStarted || isSoldOut;
+  const totalSeats = getTotalSeats(event);
+  const remainingPct =
+    totalSeats > 0 ? Math.min(100, Math.round((event.seats_available / totalSeats) * 100)) : 0;
+
+  let progressBarClass = "bg-teal-600";
+  if (isSoldOut) {
+    progressBarClass = "bg-rose-500";
+  } else if (isLowSeats) {
+    progressBarClass = "bg-amber-500";
+  }
 
   let buttonLabel = "Book";
   if (hasStarted) {
@@ -40,18 +51,33 @@ export function EventCard({ event, onBook }) {
             <dt className="sr-only">Date and Time</dt>
             <dd>{formatDateTime(event.date_time)}</dd>
           </div>
-          <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 shrink-0 text-teal-800" aria-hidden="true" />
-            <dt className="sr-only">Seats Remaining</dt>
-            <dd className="flex flex-wrap items-center gap-2">
-              <span>{event.seats_available} seats available</span>
-              {isLowSeats && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">
-                  <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                  <span>Only {event.seats_available} left</span>
-                </span>
-              )}
-            </dd>
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 shrink-0 text-teal-800" aria-hidden="true" />
+              <dt className="sr-only">Seats Remaining</dt>
+              <dd className="flex flex-wrap items-center gap-2">
+                <span>{formatCapacitySummary(event.seats_available, totalSeats)}</span>
+                {isLowSeats && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                    <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                    <span>Only {event.seats_available} left</span>
+                  </span>
+                )}
+              </dd>
+            </div>
+            <div
+              role="progressbar"
+              aria-label="Seat availability"
+              aria-valuemin={0}
+              aria-valuemax={totalSeats}
+              aria-valuenow={event.seats_available}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100"
+            >
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${progressBarClass}`}
+                style={{ width: `${remainingPct}%` }}
+              />
+            </div>
           </div>
         </dl>
       </div>

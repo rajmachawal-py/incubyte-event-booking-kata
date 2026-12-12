@@ -20,6 +20,7 @@ import {
   formatPrice,
   isEventUpcoming,
 } from "../utils/formatters";
+import { getTotalSeats } from "../utils/seatLayout";
 
 export function AdminDashboard() {
   const [events, setEvents] = useState([]);
@@ -233,8 +234,8 @@ export function AdminDashboard() {
                           }
                         >
                           {event.seats_available === 0
-                            ? "Sold Out (0)"
-                            : event.seats_available}
+                            ? `Sold Out (0 / ${getTotalSeats(event)})`
+                            : `${event.seats_available} / ${getTotalSeats(event)}`}
                         </span>
                       </td>
                       <td className="px-5 py-4">
@@ -312,7 +313,7 @@ export function AdminDashboard() {
           titleId="add-seats-modal-title"
           eyebrow={seatsTarget.event_code}
           title={`Add Seats — ${seatsTarget.name}`}
-          subtitle={`Currently ${seatsTarget.seats_available} seats available.`}
+          subtitle={`Currently ${seatsTarget.seats_available} / ${getTotalSeats(seatsTarget)} seats remaining.`}
           closeLabel="Close add seats modal"
           onClose={() => setSeatsTarget(null)}
         >

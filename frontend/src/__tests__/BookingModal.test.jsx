@@ -226,8 +226,8 @@ describe("BookingModal Movies interactive seat map", () => {
     );
 
     // Booked seats are disabled
-    expect(screen.getByRole("button", { name: /seat a1/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /seat a2/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^seat a1\b/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^seat a2\b/i })).toBeDisabled();
 
     // Number input should not be shown for interactive cinema map
     expect(screen.queryByLabelText(/number of tickets/i)).not.toBeInTheDocument();
@@ -235,8 +235,8 @@ describe("BookingModal Movies interactive seat map", () => {
     const confirmBtn = screen.getByRole("button", { name: /confirm booking/i });
     expect(confirmBtn).toBeDisabled();
 
-    await user.click(screen.getByRole("button", { name: /seat a3/i }));
-    await user.click(screen.getByRole("button", { name: /seat a4/i }));
+    await user.click(screen.getByRole("button", { name: /^seat a3\b/i }));
+    await user.click(screen.getByRole("button", { name: /^seat a4\b/i }));
 
     expect(screen.getByText(/selected:\s*a3,\s*a4/i)).toBeInTheDocument();
     expect(screen.getByTestId("booking-total")).toHaveTextContent("$37.00");

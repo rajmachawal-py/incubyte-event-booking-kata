@@ -7,6 +7,7 @@ export function Modal({
   title,
   subtitle,
   closeLabel = "Close dialog",
+  maxWidthClass = "max-w-lg",
   onClose,
   children,
 }) {
@@ -33,7 +34,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-gray-200 bg-surface p-6 shadow-xl"
+        className={`max-h-[90vh] w-full ${maxWidthClass} overflow-y-auto rounded-2xl border border-gray-200 bg-surface p-6 shadow-xl`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-4">
           <div>

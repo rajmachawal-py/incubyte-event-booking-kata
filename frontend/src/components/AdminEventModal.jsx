@@ -32,6 +32,9 @@ export function AdminEventModal({ event, onClose, onSaved }) {
   const [seatsAvailable, setSeatsAvailable] = useState(
     event?.seats_available !== undefined ? String(event.seats_available) : ""
   );
+  const [totalSeats, setTotalSeats] = useState(
+    event?.total_seats !== undefined ? String(event.total_seats) : ""
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -55,6 +58,7 @@ export function AdminEventModal({ event, onClose, onSaved }) {
       date_time: parsedDate.toISOString(),
       ticket_price: Number(ticketPrice),
       seats_available: Number(seatsAvailable),
+      ...(totalSeats.trim() !== "" ? { total_seats: Number(totalSeats) } : {}),
     };
 
     try {
@@ -169,7 +173,7 @@ export function AdminEventModal({ event, onClose, onSaved }) {
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <label htmlFor="admin-event-price" className="block text-sm font-medium text-ink">
               Ticket Price
@@ -200,6 +204,22 @@ export function AdminEventModal({ event, onClose, onSaved }) {
               value={seatsAvailable}
               onChange={(e) => setSeatsAvailable(e.target.value)}
               placeholder="150"
+              className="input-field"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="admin-event-total-seats" className="block text-sm font-medium text-ink">
+              Total Capacity
+            </label>
+            <input
+              id="admin-event-total-seats"
+              type="number"
+              min="0"
+              step="1"
+              value={totalSeats}
+              onChange={(e) => setTotalSeats(e.target.value)}
+              placeholder="Auto"
               className="input-field"
             />
           </div>
