@@ -134,9 +134,20 @@ describe("LoginPage", () => {
       </MemoryRouter>
     );
 
+    expect(
+      screen.getByText(/curated live events, reserved in seconds\./i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/interactive cinema seat selection/i)).toBeInTheDocument();
+    expect(screen.getAllByTestId("brand-logo-mark").length).toBeGreaterThanOrEqual(1);
+
+    const passwordInput = screen.getByLabelText(/password/i);
+    expect(passwordInput).toHaveAttribute("type", "password");
+    await user.click(screen.getByRole("button", { name: /show entered characters/i }));
+    expect(passwordInput).toHaveAttribute("type", "text");
+
     await user.click(screen.getByRole("button", { name: /fill demo user/i }));
     expect(screen.getByLabelText(/email/i)).toHaveValue("user@incubyte.co");
-    expect(screen.getByLabelText(/password/i)).toHaveValue("User@123");
+    expect(passwordInput).toHaveValue("User@123");
 
     await user.click(screen.getByRole("button", { name: /fill demo admin/i }));
     expect(screen.getByLabelText(/email/i)).toHaveValue("admin@incubyte.co");

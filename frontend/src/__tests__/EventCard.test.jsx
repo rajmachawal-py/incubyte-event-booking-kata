@@ -25,12 +25,13 @@ const baseEvent = {
 };
 
 describe("EventCard", () => {
-  it("renders event details, remaining/total capacity, urgency badge, and enables Book", async () => {
+  it("renders event details, remaining/total capacity, urgency badge, and distinguishes card inspect vs Book Tickets", async () => {
     const user = userEvent.setup();
     const onBook = vi.fn();
+    const onInspect = vi.fn();
     const lowSeatEvent = { ...baseEvent, seats_available: 2, total_seats: 120 };
 
-    render(<EventCard event={lowSeatEvent} onBook={onBook} />);
+    render(<EventCard event={lowSeatEvent} onBook={onBook} onInspect={onInspect} />);
 
     expect(screen.getByText("CONC-2026-02")).toBeInTheDocument();
     expect(screen.getByText("Indie Synthwave Night")).toBeInTheDocument();
@@ -41,12 +42,19 @@ describe("EventCard", () => {
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuemax", "120");
     expect(screen.getByText(/only 2 left/i)).toBeInTheDocument();
+    expect(screen.getByText(/click card for full details/i)).toBeInTheDocument();
+
+    // Clicking the card title/body opens inspection without triggering direct booking
+    await user.click(screen.getByText("Indie Synthwave Night"));
+    expect(onInspect).toHaveBeenCalledWith(lowSeatEvent);
+    expect(onBook).not.toHaveBeenCalled();
 
     const bookButton = screen.getByRole("button", { name: /^book tickets$/i });
     expect(bookButton).toBeEnabled();
 
     await user.click(bookButton);
     expect(onBook).toHaveBeenCalledWith(lowSeatEvent);
+    expect(onInspect).toHaveBeenCalledTimes(1);
   });
 
   it("disables Book button and shows 0 / total seats remaining when sold out", () => {
@@ -305,5 +313,70 @@ describe("EventsDashboard", () => {
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load events");
+  });
+
+  it("opens EventDetailsModal when clicking an event card and transitions to BookingModal", async () => {
+    localStorage.setItem("auth_token", "user-jwt");
+    localStorage.setItem(
+      "auth_user",
+      JSON.stringify({ id: 2, name: "Demo User", email: "user@incubyte.co", role: "user" })
+    );
+    const user = userEvent.setup();
+
+    const movieEvent = {
+      id: 7,
+      event_code: "MOVI-2026-01",
+      name: "Interstellar IMAX 70mm Special",
+      venue: "IMAX Grand Cinema",
+      category: "Movies",
+      date_time: FUTURE_DATE,
+      ticket_price: "18.50",
+      seats_available: 10,
+      total_seats: 12,
+    };
+
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([movieEvent]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            event_id: 7,
+            category: "Movies",
+            total_seats: 12,
+            seats_available: 10,
+            booked_seats: ["A1"],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    render(
+      <MemoryRouter future={ROUTER_FUTURE}>
+        <AuthProvider>
+          <EventsDashboard />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Interstellar IMAX 70mm Special")).toBeInTheDocument();
+
+    // Click card venue to open EventDetailsModal
+    await user.click(screen.getByText("IMAX Grand Cinema"));
+
+    const detailsDialog = await screen.findByRole("dialog");
+    expect(detailsDialog).toHaveTextContent("MOVI-2026-01");
+    expect(detailsDialog).toHaveTextContent("10 / 12 seats remaining");
+    expect(detailsDialog).toHaveTextContent(/imax/i);
+
+    const selectSeatsCta = screen.getByRole("button", { name: /select seats & book/i });
+    await user.click(selectSeatsCta);
+
+    // Seamless transition to BookingModal cinema seat map
+    expect(await screen.findByText("SCREEN")).toBeInTheDocument();
   });
 });
