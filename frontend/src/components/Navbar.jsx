@@ -2,6 +2,7 @@ import { CalendarDays, LogOut, ShieldCheck, Ticket, User } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
+import { BrandLogo } from "./BrandLogo";
 
 function navLinkClass({ isActive }) {
   return [
@@ -26,12 +27,9 @@ export function Navbar() {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <Link
           to={isAuthenticated ? "/events" : "/login"}
-          className="inline-flex min-h-[44px] items-center gap-2.5 text-lg font-bold tracking-tight text-ink transition-opacity hover:opacity-90"
+          className="inline-flex min-h-[44px] items-center rounded-xl px-1 transition-opacity hover:opacity-90"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-700 to-emerald-600 text-white shadow-sm">
-            <Ticket className="h-4.5 w-4.5" aria-hidden="true" />
-          </span>
-          <span>EventPulse</span>
+          <BrandLogo variant="dark" size="md" />
         </Link>
 
         {isAuthenticated ? (

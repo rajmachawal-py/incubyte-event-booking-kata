@@ -11,6 +11,7 @@ import { apiRequest } from "../api/client";
 import { BookingModal } from "../components/BookingModal";
 import { CategoryIcon } from "../components/CategoryBadge";
 import { EventCard } from "../components/EventCard";
+import { EventDetailsModal } from "../components/EventDetailsModal";
 import { EventFilters } from "../components/EventFilters";
 import { FormAlert } from "../components/FormAlert";
 import { EVENT_CATEGORIES, isEventUpcoming } from "../utils/formatters";
@@ -93,6 +94,7 @@ export function EventsDashboard({ onSelectEvent }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [inspectedEvent, setInspectedEvent] = useState(null);
   const [activeFilters, setActiveFilters] = useState({});
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
 
@@ -155,6 +157,7 @@ export function EventsDashboard({ onSelectEvent }) {
   };
 
   const handleBookClick = (event) => {
+    setInspectedEvent(null);
     setSelectedEvent(event);
     onSelectEvent?.(event);
   };
@@ -326,10 +329,19 @@ export function EventsDashboard({ onSelectEvent }) {
               key={event.id}
               event={event}
               onBook={handleBookClick}
+              onInspect={setInspectedEvent}
               animationDelayMs={Math.min(index, 8) * 45}
             />
           ))}
         </section>
+      )}
+
+      {inspectedEvent && (
+        <EventDetailsModal
+          event={inspectedEvent}
+          onClose={() => setInspectedEvent(null)}
+          onBook={handleBookClick}
+        />
       )}
 
       {selectedEvent && (
