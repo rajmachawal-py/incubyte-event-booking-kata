@@ -1,3 +1,5 @@
+import { isEventUpcoming } from "./formatters";
+
 export const SEATS_PER_ROW = 10;
 
 export function rowLabel(rowIndex) {
@@ -46,4 +48,39 @@ export function sortSeatsByLayout(seats, totalSeats) {
       (indexMap.get(a) ?? Number.MAX_SAFE_INTEGER) -
       (indexMap.get(b) ?? Number.MAX_SAFE_INTEGER)
   );
+}
+
+export function getEventAvailabilityState(event, defaultBookLabel = "Book Tickets") {
+  const hasStarted = !isEventUpcoming(event?.date_time);
+  const isSoldOut = event?.seats_available === 0;
+  const isLowSeats = !hasStarted && event?.seats_available >= 1 && event?.seats_available <= 5;
+  const isDisabled = hasStarted || isSoldOut;
+  const totalSeats = getTotalSeats(event);
+  const remainingPct =
+    totalSeats > 0 ? Math.min(100, Math.round((event.seats_available / totalSeats) * 100)) : 0;
+
+  let buttonLabel = defaultBookLabel;
+  if (hasStarted) {
+    buttonLabel = "Event Started";
+  } else if (isSoldOut) {
+    buttonLabel = "Sold Out";
+  }
+
+  let progressBarClass = "bg-emerald-600";
+  if (isSoldOut) {
+    progressBarClass = "bg-rose-500";
+  } else if (isLowSeats) {
+    progressBarClass = "bg-amber-500";
+  }
+
+  return {
+    hasStarted,
+    isSoldOut,
+    isLowSeats,
+    isDisabled,
+    totalSeats,
+    remainingPct,
+    buttonLabel,
+    progressBarClass,
+  };
 }

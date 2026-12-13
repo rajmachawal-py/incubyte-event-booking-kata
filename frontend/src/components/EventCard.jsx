@@ -1,42 +1,21 @@
 import {
-  AlertTriangle,
   ArrowRight,
   Calendar,
   Clock,
   MapPin,
   ShieldCheck,
   Ticket,
-  Users,
 } from "lucide-react";
 
 import { getCategoryEventMetadata } from "../utils/eventMetadata";
-import { formatDateTime, formatPrice, isEventUpcoming } from "../utils/formatters";
-import { formatCapacitySummary, getTotalSeats } from "../utils/seatLayout";
+import { formatDateTime, formatPrice } from "../utils/formatters";
+import { getEventAvailabilityState } from "../utils/seatLayout";
 import { CategoryBadge } from "./CategoryBadge";
+import { SeatCapacityMeter } from "./SeatCapacityMeter";
 
 export function EventCard({ event, onBook, onInspect, animationDelayMs = 0 }) {
-  const hasStarted = !isEventUpcoming(event.date_time);
-  const isSoldOut = event.seats_available === 0;
-  const isLowSeats = !hasStarted && event.seats_available >= 1 && event.seats_available <= 5;
-  const isDisabled = hasStarted || isSoldOut;
-  const totalSeats = getTotalSeats(event);
-  const remainingPct =
-    totalSeats > 0 ? Math.min(100, Math.round((event.seats_available / totalSeats) * 100)) : 0;
+  const { isDisabled, buttonLabel } = getEventAvailabilityState(event);
   const meta = getCategoryEventMetadata(event.category);
-
-  let buttonLabel = "Book Tickets";
-  if (hasStarted) {
-    buttonLabel = "Event Started";
-  } else if (isSoldOut) {
-    buttonLabel = "Sold Out";
-  }
-
-  let progressBarClass = "bg-emerald-600";
-  if (isSoldOut) {
-    progressBarClass = "bg-rose-500";
-  } else if (isLowSeats) {
-    progressBarClass = "bg-amber-500";
-  }
 
   const handleCardClick = (e) => {
     if (e.target.closest("[data-card-action='book']")) {
@@ -95,41 +74,7 @@ export function EventCard({ event, onBook, onInspect, animationDelayMs = 0 }) {
               </div>
             </dl>
 
-            <div className="mt-4 space-y-2 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="inline-flex items-center gap-1.5 font-medium tabular-nums text-slate-700">
-                  <Users className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
-                  <span>{formatCapacitySummary(event.seats_available, totalSeats)}</span>
-                </span>
-
-                {isLowSeats && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                    <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                    <span>Only {event.seats_available} left</span>
-                  </span>
-                )}
-
-                {!hasStarted && isSoldOut && (
-                  <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-800">
-                    Sold Out
-                  </span>
-                )}
-              </div>
-
-              <div
-                role="progressbar"
-                aria-label="Seat availability"
-                aria-valuemin={0}
-                aria-valuemax={totalSeats}
-                aria-valuenow={event.seats_available}
-                className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80"
-              >
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ease-out ${progressBarClass}`}
-                  style={{ width: `${remainingPct}%` }}
-                />
-              </div>
-            </div>
+            <SeatCapacityMeter event={event} />
 
             {/* Smooth Hover Quick-Info Reveal (zero layout jitter via CSS grid-rows) */}
             <div className="grid grid-rows-[0fr] opacity-0 transition-all duration-300 ease-out group-hover:mt-3 group-hover:grid-rows-[1fr] group-hover:opacity-100 group-focus-within:mt-3 group-focus-within:grid-rows-[1fr] group-focus-within:opacity-100">

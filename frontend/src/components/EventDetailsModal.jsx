@@ -1,5 +1,4 @@
 import {
-  AlertTriangle,
   Calendar,
   CheckCircle2,
   Clock,
@@ -7,43 +6,26 @@ import {
   Receipt,
   ShieldCheck,
   Ticket,
-  Users,
 } from "lucide-react";
 
 import { getCategoryEventMetadata } from "../utils/eventMetadata";
-import { formatDateTime, formatPrice, isEventUpcoming } from "../utils/formatters";
-import { formatCapacitySummary, getTotalSeats, isMovieCategory } from "../utils/seatLayout";
+import { formatDateTime, formatPrice } from "../utils/formatters";
+import { getEventAvailabilityState, isMovieCategory } from "../utils/seatLayout";
 import { CategoryBadge } from "./CategoryBadge";
 import { Modal } from "./Modal";
+import { SeatCapacityMeter } from "./SeatCapacityMeter";
 
 export function EventDetailsModal({ event, onClose, onBook }) {
   if (!event) {
     return null;
   }
 
-  const hasStarted = !isEventUpcoming(event.date_time);
-  const isSoldOut = event.seats_available === 0;
-  const isLowSeats = !hasStarted && event.seats_available >= 1 && event.seats_available <= 5;
-  const isDisabled = hasStarted || isSoldOut;
   const isMovie = isMovieCategory(event.category);
-  const totalSeats = getTotalSeats(event);
-  const remainingPct =
-    totalSeats > 0 ? Math.min(100, Math.round((event.seats_available / totalSeats) * 100)) : 0;
+  const { isDisabled, buttonLabel: ctaLabel } = getEventAvailabilityState(
+    event,
+    isMovie ? "Select Seats & Book" : "Book Tickets"
+  );
   const meta = getCategoryEventMetadata(event.category);
-
-  let ctaLabel = isMovie ? "Select Seats & Book" : "Book Tickets";
-  if (hasStarted) {
-    ctaLabel = "Event Started";
-  } else if (isSoldOut) {
-    ctaLabel = "Sold Out";
-  }
-
-  let progressBarClass = "bg-emerald-600";
-  if (isSoldOut) {
-    progressBarClass = "bg-rose-500";
-  } else if (isLowSeats) {
-    progressBarClass = "bg-amber-500";
-  }
 
   return (
     <Modal
@@ -92,42 +74,12 @@ export function EventDetailsModal({ event, onClose, onBook }) {
           </div>
         </div>
 
-        {/* Live Seat Capacity */}
-        <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="inline-flex items-center gap-1.5 font-semibold tabular-nums text-ink">
-              <Users className="h-4 w-4 text-teal-700" aria-hidden="true" />
-              <span>{formatCapacitySummary(event.seats_available, totalSeats)}</span>
-            </span>
-
-            {isLowSeats && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Only {event.seats_available} left</span>
-              </span>
-            )}
-
-            {!hasStarted && isSoldOut && (
-              <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-800">
-                Sold Out
-              </span>
-            )}
-          </div>
-
-          <div
-            role="progressbar"
-            aria-label="Detailed seat availability"
-            aria-valuemin={0}
-            aria-valuemax={totalSeats}
-            aria-valuenow={event.seats_available}
-            className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80"
-          >
-            <div
-              className={`h-full rounded-full transition-all duration-300 ease-out ${progressBarClass}`}
-              style={{ width: `${remainingPct}%` }}
-            />
-          </div>
-        </div>
+        <SeatCapacityMeter
+          event={event}
+          ariaLabel="Detailed seat availability"
+          containerClassName="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4"
+          barHeightClass="h-2"
+        />
 
         {/* Experience Highlights */}
         <div className="rounded-xl border border-slate-200/80 bg-white p-4">

@@ -1,8 +1,9 @@
-import { Eye, EyeOff, KeyRound, Shield, UserCheck } from "lucide-react";
+import { KeyRound, Shield, UserCheck } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { AuthLayout } from "../components/AuthLayout";
+import { PasswordField } from "../components/PasswordField";
 import { useAuth } from "../context/AuthContext";
 
 export function LoginPage() {
@@ -11,7 +12,6 @@ export function LoginPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -62,36 +62,13 @@ export function LoginPage() {
           />
         </div>
 
-        <div>
-          <label htmlFor="login-password" className="block text-sm font-medium text-ink">
-            Password
-          </label>
-          <div className="relative mt-1.5">
-            <input
-              id="login-password"
-              type={showPassword ? "text" : "password"}
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
-              className="input-field !mt-0 pr-11"
-            />
-            <button
-              type="button"
-              aria-pressed={showPassword}
-              aria-label={showPassword ? "Hide entered characters" : "Show entered characters"}
-              onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-r-xl text-slate-400 transition-colors hover:text-slate-700"
-            >
-              {showPassword ? (
-                <EyeOff className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Eye className="h-4 w-4" aria-hidden="true" />
-              )}
-            </button>
-          </div>
-        </div>
+        <PasswordField
+          id="login-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Enter your password"
+          autoComplete="current-password"
+        />
 
         <button type="submit" disabled={submitting} className="btn-primary">
           {submitting ? "Signing in..." : "Sign In"}
